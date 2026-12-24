@@ -9,7 +9,8 @@
 | Gemini (`gemini-2.5-flash`) | 0.8600 | 0.8554 |
 | mDeBERTa chưa fine-tune | 0.7900 | 0.7910 |
 
-- `review_round1.md`: nhận xét cho Agent A (2 lỗi P0 cần sửa trước khi chạy Colab).
+- `review_round1.md`: nhận xét cho Agent A (P0 đã được sửa).
+- `review_round2.md`: review cache, tìm nguồn và app; còn 1 lỗi P0 trong `app.py`.
 
 ## Đang chờ
 | Kết quả | Chờ gì |
