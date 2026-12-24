@@ -9,7 +9,7 @@ from pydantic import BaseModel
 
 from readifine.config import get_settings
 from readifine.cross_check.claims import extract_claims
-from readifine.cross_check.gemini_client import get_client
+from readifine.cross_check.gemini_client import generate_with_fallback
 from readifine.cross_check.search import collect_source_passages, find_related_sources
 from readifine.schemas import Article, Claim, ClaimVerdict, CrossCheckReport, SourceArticle
 
@@ -60,8 +60,6 @@ def verify_claims(
         )
         return verdicts, summary
 
-    client = get_client()
-    model = get_settings().gemini_model
     allowed_urls = {s.url for s in sources}
 
     claims_block = "\n".join(f"{i + 1}. {c.text}" for i, c in enumerate(claims))
@@ -91,8 +89,7 @@ def verify_claims(
         f"### Tóm tắt từ tìm kiếm:\n{grounded_context[:8000]}"
     )
 
-    response = client.models.generate_content(
-        model=model,
+    response = generate_with_fallback(
         contents=prompt,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",

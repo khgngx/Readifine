@@ -3,8 +3,7 @@
 from google.genai import types
 from pydantic import TypeAdapter
 
-from readifine.config import get_settings
-from readifine.cross_check.gemini_client import get_client
+from readifine.cross_check.gemini_client import generate_with_fallback
 from readifine.schemas import Article, Claim
 
 _CLAIMS_ADAPTER = TypeAdapter(list[Claim])
@@ -12,9 +11,6 @@ _CLAIMS_ADAPTER = TypeAdapter(list[Claim])
 
 def extract_claims(article: Article, max_claims: int = 6) -> list[Claim]:
     """Trích 5–7 nhận định thực tế (atomic facts/claims) quan trọng nhất từ bài báo."""
-    client = get_client()
-    model = get_settings().gemini_model
-
     published_note = f"Ngày đăng bài gốc: {article.published}\n" if article.published else ""
     prompt = (
         f"Bạn là biên tập viên kiểm chứng tin tức tiếng Việt.\n"
@@ -32,8 +28,7 @@ def extract_claims(article: Article, max_claims: int = 6) -> list[Claim]:
         f"Nội dung:\n{article.text[:6000]}"
     )
 
-    response = client.models.generate_content(
-        model=model,
+    response = generate_with_fallback(
         contents=prompt,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",

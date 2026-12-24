@@ -240,13 +240,23 @@ if article is not None:
                 "điền API key từ [Google AI Studio](https://aistudio.google.com/apikey) "
                 "rồi khởi động lại ứng dụng để bật tìm kiếm tự động qua Gemini."
             )
-            if enable_hf_verifier and hf_available and reference_text_input.strip():
+            if enable_hf_verifier and hf_available:
                 try:
+                    from readifine.cross_check.search import search_news_rss_fallback
+
                     claims_for_hf = _fallback_claims_from_article(article)
-                    with st.status("Đang chạy HF Verifier offline...", expanded=True) as status:
+                    with st.status(
+                        "Đang tìm nguồn RSS & chạy HF Verifier...", expanded=True
+                    ) as status:
+                        rss_sources, rss_ctx = (
+                            ([], "")
+                            if reference_text_input.strip()
+                            else search_news_rss_fallback(article, k=5)
+                        )
                         hf_verdicts = verify_claims_with_hf_sources(
                             claims=claims_for_hf,
-                            sources=[],
+                            sources=rss_sources,
+                            grounded_context=rss_ctx,
                             reference_text=reference_text_input,
                             on_step=status.write,
                         )
@@ -255,6 +265,10 @@ if article is not None:
                             state="complete",
                             expanded=False,
                         )
+                    if rss_sources:
+                        st.subheader(f"Nguồn liên quan qua RSS ({len(rss_sources)})")
+                        for idx, src in enumerate(rss_sources, start=1):
+                            st.markdown(f"{idx}. [{src.title}]({src.url})")
                     st.subheader("Kết quả đối chiếu (Open-Source HF Verifier)")
                     _render_verdicts_table(hf_verdicts)
                 except Exception as exc:  # noqa: BLE001
