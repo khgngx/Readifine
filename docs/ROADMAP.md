@@ -1,69 +1,66 @@
-# Readifine — Kế hoạch triển khai
+# Readifine — Kế hoạch nước rút (Không thời gian chết trong lúc chờ Train)
 
-Mục tiêu: **Antigravity** và **Claude** cùng làm song song toàn bộ phần kỹ thuật (chạy thật + bảng kết quả trước/sau fine-tune); xong kỹ thuật mới chuyển sang báo cáo và slide.
+> **Trạng thái hiện tại (`main` @ `82be304`):**
+> - **Đã hoàn thành:** Chuẩn hóa 6 bộ dữ liệu (18 file `.parquet`), 4 notebook Colab đã kiểm thử thực tế từ đầu đến cuối, Landing Page Minimal + Liquid Glass, Luồng 1 (paragraph-NLI + NER + heuristics), Luồng 2 (Gemini failover + RSS fallback + `hf_verifier.py` + cache/history), xử lý xong review vòng 1 & vòng 2, và đã có điểm Baseline (`mDeBERTa` zero-shot Macro-F1 = **0.7827** trên 1.447 mẫu; trên 200 mẫu: Gemini **0.8554** vs `mDeBERTa` **0.7910**).
+> - **Đang chạy nền:** Huấn luyện fine-tune trên Google Colab GPU T4 (`02_finetune_factcheck.ipynb` → `03_finetune_reintel.ipynb`).
 
-## Nguyên tắc làm song song
-1. **Mỗi bên giữ một nhóm file riêng.** Không bên nào sửa file của bên kia.
-2. **Chốt trước định dạng dữ liệu chung** (Data Contract) để Claude viết code chấm điểm ngay mà không phải đợi dữ liệu.
-3. **Claude làm trong git worktree riêng** (`../Readifine-claude`, branch `feat/claude`). Antigravity làm trên `main`. Bạn merge khi mỗi giai đoạn xong.
+---
 
-## Định dạng dữ liệu chung (Data Contract)
-| Nhóm dữ liệu | Đường dẫn | Cột |
-|---|---|---|
-| NLI / Fact-checking (ViFactCheck, ViNLI, XNLI-vi, ViWikiFC) | `data/processed/{dataset}_{split}.parquet` | `premise: str`, `hypothesis: str`, `label: str` ∈ `{supported, refuted, nei}`, `source: str` |
-| Phân loại tin đáng tin (ReINTEL) | `data/processed/reintel_{split}.parquet` | `text: str`, `label: int` (`0` = tin cậy, `1` = không tin cậy), `source: str` |
-| NER (PhoNER_COVID19) | `data/processed/phoner_{split}.parquet` | `words: list[str]`, `tags: list[str]` |
+## Sơ đồ phối hợp song song (Zero Dead Time)
 
-## Sơ đồ song song (2 làn)
 ```mermaid
 flowchart LR
-    subgraph A["Antigravity (main)"]
-        A1["GĐ1: prepare_data.py (6 bộ)"] --> A2["GĐ2: Notebooks 02, 03, 04"] --> A3["GĐ3: Luồng 2 thật, gắn hf_verifier, cache"] --> A4["GĐ4: Gắn NLI fine-tune"] --> A5["GĐ5: Gắn ReINTEL & sửa lỗi"]
+    C["Colab T4 (đang chạy ngầm): NB 02 -> NB 03"] --> B_EVAL["Chặng B (Claude): Chấm sau fine-tune & điền bảng comparison.md + Slide"]
+    C --> A_PLUG["Chặng B (Antigravity): Gắn model mới vào .env & ấm cache demo"]
+
+    subgraph SPRINT["Chặng A — Làm NGAY trong lúc chờ Colab (~30-40 phút)"]
+        A1["Antigravity: Module REINTEL_MODEL + 3 kịch bản Demo 1-click trên app.py"]
+        B1["Claude: Mở rộng evaluate.py cho ReINTEL + Review vòng 3 + Khung Báo cáo/Slide/Q&A"]
     end
-    subgraph B["Claude (feat/claude)"]
-        B1["GĐ1: scripts/evaluate.py"] --> B2["GĐ2: Baseline & hf_verifier.py"] --> B3["GĐ3: Tests & review vòng 1"] --> B4["GĐ4: Chấm sau fine-tune"] --> B5["GĐ5: Review cuối & full test"]
-    end
-    U["GĐ0: Key, HF token, push"] --> A1
-    U --> B1
-    A1 --> B2
-    A2 --> C["Colab: chạy NB 02 (~1,5g)"]
-    C --> B4
-    C --> A4
-    B5 --> R["GĐ6: Báo cáo & slide"]
-    A5 --> R
+
+    A1 --> A_PLUG
+    B1 --> B_EVAL
+    A_PLUG --> DONE["Chặng C: Merge cuối, full pytest & sẵn sàng trình bày 25/12"]
+    B_EVAL --> DONE
 ```
 
-## Phân chia theo giai đoạn
-| Giai đoạn | 🤖 Antigravity | 🧠 Claude | 👤 Bạn | Kiểu |
-|---|---|---|---|---|
-| **0** (10 phút) | — | — | Dán Gemini key, tạo HF token, `git push` | Tuần tự |
-| **1** (~1 giờ) | Tải 6 bộ dữ liệu, chuẩn hóa thành parquet theo Data Contract, viết `data/README.md` | Viết `scripts/evaluate.py`: chấm bất kỳ model NLI nào hoặc Gemini (Accuracy, Macro-F1, ma trận nhầm lẫn) | — | **Song song** |
-| **2** (~1 giờ) | Viết 3 notebook fine-tune: `02` ViFactCheck+ViNLI, `03` ReINTEL, `04` NER | Chạy **baseline** (model gốc chưa fine-tune và Gemini) trên test ViFactCheck. Viết `hf_verifier.py` (`bge-m3` + reranker + NLI) | — | **Song song** |
-| **3** (~1,5 giờ, trong lúc Colab train) | Cho Luồng 2 chạy với bài VnExpress thật, sửa prompt, gắn `hf_verifier` vào app, thêm cache | Viết test cho `hf_verifier`, review code GĐ1–2 của Antigravity | **Chạy notebook 02 trên Colab** | **Song song** |
-| **4** (~30 phút) | Đổi `NLI_MODEL` sang model đã fine-tune, chạy lại app | Chấm điểm model đã fine-tune, làm bảng **trước / sau** | Báo khi Colab xong, rồi chạy notebook 03 | Tuần tự (chờ Colab) |
-| **5** (~30 phút) | Gắn model ReINTEL vào Luồng 1, sửa các lỗi Claude chỉ ra | Review toàn bộ lần cuối, chạy lại toàn bộ test | — | Song song |
-| **6** | Báo cáo và slide (chỉ làm sau khi kỹ thuật xong) | | | |
+---
 
-## Ai giữ file nào
-- **Antigravity:** `scripts/prepare_data.py`, `data/`, `notebooks/`, `app.py`, `readifine/cross_check/` (trừ `hf_verifier.py`), `readifine/logic_check/`
-- **Claude:** `scripts/evaluate.py`, `reports/`, `readifine/cross_check/hf_verifier.py`, `tests/test_hf_verifier.py`, `tests/test_evaluate.py`
-- **Dùng chung, chỉ Claude được sửa:** `readifine/schemas.py`
+## Quyền sở hữu file (Tuyệt đối không giẫm chân nhau)
 
-## Đường găng (chỗ thực sự phải đợi nhau)
-`Bạn dán key` → `Antigravity làm xong dữ liệu` → `Notebook 02` → **`Colab train (~1,5 giờ)`** → `Claude chấm điểm sau fine-tune` → `Báo cáo & slide`
+| Bên | Nhánh / Thư mục | Các file được phép tạo / sửa |
+|---|---|---|
+| **🤖 Antigravity** | `main` (`/Users/khgngx/Source/Readifine`) | `app.py`, `readifine/landing.py`, `readifine/demo_presets.py`, `readifine/config.py`, `readifine/logic_check/*`, `readifine/cross_check/{cache,claims,gemini_client,search,verifier}.py`, `.env.example`, `pyproject.toml`, `uv.lock`, `tests/test_reintel_and_presets.py` |
+| **🧠 Claude** | `feat/claude` (`/Users/khgngx/Source/Readifine-claude`) | `scripts/evaluate.py`, `reports/*`, `docs/TECHNICAL_REPORT.md`, `docs/PRESENTATION_SLIDES.md`, `docs/QA_DEFENSE.md`, `tests/test_evaluate.py`, `tests/test_hf_verifier.py`, `readifine/cross_check/hf_verifier.py`, `readifine/schemas.py` |
 
-## Dữ liệu fine-tune (tải ngay từ Hugging Face, không cần đăng ký)
-| Bộ | HF ID | Train / Dev / Test | Dùng cho |
+---
+
+## Chi tiết 3 chặng công việc
+
+### Chặng A — Làm SONG SONG ngay bây giờ (trong lúc Colab đang train, ~30–40 phút)
+
+| Mã | Ai làm | Công việc cụ thể | Đầu ra (Definition of Done) |
 |---|---|---|---|
-| ViFactCheck | `tranthaihoa/vifactcheck` | 5.062 / 723 / 1.447 | Kiểm chứng claim↔evidence + **bộ test chính** (MIT) |
-| ViNLI | `presencesw/vinli_4_label` | 24.376 / 3.009 / 2.991 | Fine-tune NLI (lọc nhãn "other") |
-| XNLI-vi | `facebook/xnli` (config `vi`) | 392k / 2.490 / 5.010 | Bổ sung NLI (lấy mẫu con) |
-| ViWikiFC | `High-Will/ViWikiFC` | 16.738 / 2.090 / 2.091 | Kiểm chứng (Wikipedia) |
-| ReINTEL | `ReliableAI/ReINTEL` | 4.372 / 3.288 | Phân loại tin đáng tin (Luồng 1) — bản sao, chỉ học thuật; kiểm tra test có nhãn |
-| PhoNER_COVID19 | `hungphongtrn/PhoNer_Covid19` | 5.027 / 2.000 / 2.000 | NER (tùy chọn) |
+| **A-1** | **Antigravity** | Viết `readifine/logic_check/reintel.py` đọc biến `REINTEL_MODEL` từ `.env` (mặc định rỗng = bỏ qua; khi có `khgngx/visobert-reintel` tự chạy phân loại `reliable`/`unreliable` thành tín hiệu học máy thứ 5 trong `scorer.py`). | Có unit test mock pipeline, không ảnh hưởng luồng cũ khi `REINTEL_MODEL=""`. |
+| **A-2** | **Antigravity** | Thêm `readifine/demo_presets.py` + thanh **Bài mẫu Demo 1-Click** trong workspace `app.py` (3 bài mẫu: *Tin thời sự chuẩn xác*, *Tin sai lệch số liệu*, *Tin giật tít thiếu nguồn*) để phòng trường hợp Wi-Fi lớp học yếu. | Chọn 1 click là nạp sẵn bài và phân tích được ngay. |
+| **A-3** | **Antigravity** | Khai báo tường minh `scikit-learn` và `pyarrow` vào `dependencies` của `pyproject.toml` (theo review của Claude). | `uv sync`, `ruff check .`, `pytest -q` xanh 100%. |
+| **B-1** | **Claude** | Chạy `git fetch origin && git rebase origin/main` để lấy commit mới nhất; mở rộng `scripts/evaluate.py` thêm `--task nli\|reintel` để chấm được cả model 2 nhãn ReINTEL trên `reintel_test.parquet` (429 mẫu). | `tests/test_evaluate.py` phủ cả `--task nli` và `--task reintel`, chạy xanh offline. |
+| **B-2** | **Claude** | Chạy baseline nhanh hoặc kiểm tra các bản sửa vòng 2 (`d3cdfb5`, `82be304`) và ghi kết quả vào `reports/review_round3.md`. | Có `reports/review_round3.md` ngắn gọn, chỉ rõ còn/hết lỗi P0/P1. |
+| **B-3** | **Claude** | Soạn sẵn bộ tài liệu bảo vệ đồ án ngày mai: `docs/TECHNICAL_REPORT.md` (báo cáo kỹ thuật NLP), `docs/PRESENTATION_SLIDES.md` (nội dung 8–10 slide), `docs/QA_DEFENSE.md` (10 câu hỏi cô giáo dễ hỏi + câu trả lời mẫu), điền sẵn mọi số liệu baseline đã có và đánh dấu `<!-- TODO_FINETUNE_METRICS -->` ở bảng kết quả sau fine-tune. | 3 file Markdown hoàn chỉnh, chặt chẽ về học thuật NLP, chỉ chờ điền 1 dòng số liệu fine-tune. |
 
-## Cách tạo không gian riêng cho Claude
-```bash
-cd /Users/khgngx/Source/Readifine && git worktree add ../Readifine-claude -b feat/claude
-```
-Mở Claude trong thư mục `../Readifine-claude` và dán nội dung file [`docs/CLAUDE_BRIEF.md`](CLAUDE_BRIEF.md).
+---
+
+### Chặng B — Ngay khi Colab train xong (~10–15 phút, tuần tự theo kết quả Colab)
+
+| Bước | Ai làm | Công việc cụ thể |
+|---|---|---|
+| **1** | **Bạn** | Gửi ID model vừa được Colab đẩy lên Hugging Face Hub (ví dụ `khgngx/mdeberta-v3-vi-factcheck`, và `khgngx/visobert-reintel` nếu chạy tiếp NB 03). |
+| **2** | **Claude** | Chạy `scripts/evaluate.py` với model mới trên `vifactcheck_test.parquet` (1.447 mẫu & 200 mẫu cùng tập với Gemini) → lưu `reports/finetuned_mdeberta.{json,md}`, tạo `reports/comparison.md` (Zero-shot vs Fine-tuned vs Gemini), và cập nhật con số thật vào `docs/TECHNICAL_REPORT.md` + `docs/PRESENTATION_SLIDES.md`. |
+| **3** | **Antigravity** | Cập nhật `NLI_MODEL` (và `REINTEL_MODEL`) trong `.env`, chạy thử 3 kịch bản demo trên `app.py` để làm ấm cache `.cache/readifine/` cho buổi thuyết trình. |
+
+---
+
+### Chặng C — Chốt & Tổng duyệt (~10 phút)
+1. Merge nhánh `feat/claude` vào `main`.
+2. Chạy `uv run ruff check . && uv run pytest -q` kiểm tra toàn bộ dự án lần cuối.
+3. Mở sẵn `http://localhost:8501` để kiểm tra Landing Page → **"Bắt đầu vào dự án"** → 3 kịch bản Demo.

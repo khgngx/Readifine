@@ -1,83 +1,72 @@
-# Brief giao việc cho Claude (Agent B) — Dự án Readifine
+# Brief giao việc cho Claude (Agent B) — Chặng nước rút trong lúc chờ Colab Train
 
-Bạn là **Agent B** làm việc song song với **Agent A (Antigravity)** trên dự án **Readifine** (kiểm tra tín hiệu tin cậy và đối chiếu nguồn cho tin tức tiếng Việt). Trọng tâm hiện tại là **kỹ thuật**; chưa làm báo cáo hay slide cho đến khi toàn bộ phần kỹ thuật hoàn tất.
+Bạn là **Agent B (Claude)** làm việc trong worktree `/Users/khgngx/Source/Readifine-claude` (nhánh `feat/claude`), phối hợp song song với **Agent A (Antigravity)** trên nhánh `main` để tận dụng 100% thời gian trong lúc Google Colab đang fine-tune model.
 
-## 1. Bối cảnh kỹ thuật
-- **Kiến trúc 2 luồng:**
-  - *Luồng 1 (`readifine/logic_check/`):* heuristics tiếng Việt + NER (`NlpHUST/ner-vietnamese-electra-base`) + NLI (`MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7`).
-  - *Luồng 2 (`readifine/cross_check/`):* trích nhận định → Google Search Grounding → đối chiếu từng nhận định bằng Gemini (và sắp có thêm `hf_verifier.py` mã nguồn mở chạy song song).
-- **Tech stack:** Python 3.12, `uv`, `transformers`, `sentence-transformers`, `torch`, `trafilatura`, `google-genai`, `pydantic`, `pandas`, `scikit-learn`, `streamlit`, `pytest`, `ruff`.
-- **Lệnh thường dùng:**
-  ```bash
-  uv sync
-  uv run pytest -q
-  uv run ruff check .
-  ```
+## 1. Bước đầu tiên bắt buộc: Đồng bộ code mới nhất từ `origin/main`
+Trước khi sửa bất kỳ file nào, hãy chạy:
+```bash
+git fetch origin && git rebase origin/main
+uv run pytest -q
+```
+*(Agent A đã đẩy lên `origin/main` các bản sửa cho `review_round1.md` & `review_round2.md`, nâng cấp paragraph-NLI ở `readifine/logic_check/nli.py`, đổi notebook 03 sang `uitnlp/visobert` không bị gated, và thêm Landing Page tại `readifine/landing.py`.)*
 
-## 2. Quy tắc làm việc & quyền sở hữu file
-- Làm việc **chỉ** trong worktree `../Readifine-claude`, nhánh `feat/claude`.
-- **Không** sửa file ngoài danh sách sở hữu bên dưới.
-- Commit nhỏ, thường xuyên, message rõ ràng. **Không** `git push` trừ khi người dùng yêu cầu.
-- **File bạn sở hữu:**
+## 2. Quyền sở hữu file (KHÔNG sửa file của Agent A để tránh conflict)
+- **File bạn được tạo / sửa trong chặng này:**
   - `scripts/evaluate.py`
-  - `reports/`
-  - `readifine/cross_check/hf_verifier.py`
-  - `tests/test_hf_verifier.py`
   - `tests/test_evaluate.py`
-  - `readifine/schemas.py` *(hợp đồng dữ liệu chung — nếu thay đổi phải ghi rõ trong commit message)*
-- **File của Agent A (chỉ đọc & review, KHÔNG sửa):** `scripts/prepare_data.py`, `data/`, `notebooks/`, `app.py`, `readifine/cross_check/` (trừ `hf_verifier.py`), `readifine/logic_check/`.
+  - `tests/test_hf_verifier.py`
+  - `readifine/cross_check/hf_verifier.py` *(nếu cần tối ưu thêm)*
+  - `reports/*` (`reports/review_round3.md`, `reports/comparison.md`, `reports/finetuned_*`, `reports/README.md`)
+  - `docs/TECHNICAL_REPORT.md`
+  - `docs/PRESENTATION_SLIDES.md`
+  - `docs/QA_DEFENSE.md`
+- **File của Agent A (chỉ đọc để review, KHÔNG sửa):** `app.py`, `pyproject.toml`, `.env.example`, `readifine/landing.py`, `readifine/demo_presets.py`, `readifine/config.py`, `readifine/logic_check/*`, `readifine/cross_check/{cache,claims,gemini_client,search,verifier}.py`, `notebooks/*`.
 
-## 3. Định dạng dữ liệu chung (Data Contract)
-Agent A sẽ xuất dữ liệu theo đúng định dạng này; **trong lúc chờ Agent A xong dữ liệu, hãy tự tạo fixture nhỏ trong test theo đúng contract để viết và kiểm thử code ngay.**
+---
 
-| Nhóm | Đường dẫn | Cột |
-|---|---|---|
-| NLI / Fact-checking (`vifactcheck`, `vinli`, `xnli_vi`, `viwikifc`) | `data/processed/{dataset}_{split}.parquet` | `premise: str`, `hypothesis: str`, `label: str` ∈ `{"supported", "refuted", "nei"}`, `source: str` |
-| Phân loại tin đáng tin (`reintel`) | `data/processed/reintel_{split}.parquet` | `text: str`, `label: int` (`0` = tin cậy, `1` = không tin cậy), `source: str` |
-| NER (`phoner`) | `data/processed/phoner_{split}.parquet` | `words: list[str]`, `tags: list[str]` |
+## 3. Ba nhiệm vụ làm NGAY BÂY GIỜ (Chặng A — không cần đợi Colab)
 
-## 4. Nhiệm vụ theo giai đoạn & tiêu chí hoàn thành (DoD)
+### Nhiệm vụ B-1: Mở rộng `scripts/evaluate.py` hỗ trợ thêm ReINTEL (`--task nli|reintel`)
+- Giữ tương thích ngược 100% với CLI hiện tại (`--task nli` là mặc định).
+- Khi `--task reintel`:
+  - Đọc parquet theo Data Contract ReINTEL (`../Readifine/data/processed/reintel_test.parquet`, cột `text: str`, `label: int` với `0 = reliable`, `1 = unreliable`).
+  - Với model HF 2 nhãn (ví dụ `khgngx/visobert-reintel`, `id2label = {0: "reliable", 1: "unreliable"}`): ánh xạ nhãn qua `id2label` (`unreliable`/`1`/`fake` → `1`, `reliable`/`0`/`real` → `0`), chạy batch `truncation=True, max_length=256`.
+  - Xuất JSON + Markdown gồm: `Accuracy`, `Macro-F1`, `Precision/Recall/F1` từng lớp (`reliable`, `unreliable`) và confusion matrix `2×2`.
+- Bổ sung unit test offline (mock pipeline, không gọi mạng) vào `tests/test_evaluate.py`.
 
-### Giai đoạn 1 — Script đánh giá (`scripts/evaluate.py`)
-- CLI:
-  ```bash
-  uv run python scripts/evaluate.py --model <hf_id|gemini> --data data/processed/vifactcheck_test.parquet [--limit N] --out reports/<name>.json
-  ```
-- **Model HF NLI:** ánh xạ nhãn từ `model.config.id2label` (`entailment` → `supported`, `contradiction` → `refuted`, `neutral` → `nei`), **không** hard-code thứ tự chỉ số. Chạy theo batch, `truncation=True`, `max_length=512`.
-- **Gemini:** structured output trả đúng 1 nhãn/cặp trong `{supported, refuted, nei}`, hỗ trợ `--limit` để tiết kiệm quota.
-- **Đầu ra:** tính bằng `scikit-learn`: Accuracy, Macro-F1, Precision/Recall/F1 từng lớp và confusion matrix. Lưu JSON ra `--out` và xuất kèm bảng Markdown tương ứng tại `reports/<name>.md`.
-- **DoD:** có `tests/test_evaluate.py` dùng fixture nhỏ + mock pipeline (không gọi mạng), `pytest` và `ruff` xanh.
+### Nhiệm vụ B-2: Review vòng 3 (`reports/review_round3.md`)
+- Kiểm tra nhanh các commit mới trên `main` (`e3bf973` → `82be304`):
+  - Các lỗi P0/P1 nêu ở `reports/review_round2.md` (`hashlib_key`, `hf_sig`, ghép cặp verdict theo claim, loại bài gốc, tách đoạn NLI ở `readifine/logic_check/nli.py`, chống crash Colab ở `notebooks/01–04`) đã được xử lý triệt để chưa.
+- Ghi kết quả ngắn gọn, rõ mức độ ưu tiên (nếu còn) vào `reports/review_round3.md`.
 
-### Giai đoạn 2 — Baseline & `hf_verifier.py`
-- Khi `data/processed/vifactcheck_test.parquet` sẵn sàng:
-  - Chạy baseline `MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7` trên toàn bộ test set → `reports/baseline_mdeberta.json` & `.md`.
-  - Nếu có `GEMINI_API_KEY`, chạy Gemini với `--limit 200` → `reports/baseline_gemini.json` & `.md`.
-- Viết `readifine/cross_check/hf_verifier.py`:
-  - Hàm chính: `verify_claims_hf(claims: list[Claim], passages: list[str], top_k: int = 3) -> list[ClaimVerdict]`.
-  - Luồng: `BAAI/bge-m3` (`SentenceTransformer`) lọc top passages → `BAAI/bge-reranker-v2-m3` (`CrossEncoder`) xếp hạng lại → NLI model đọc từ `get_settings().nli_model` phán định nhãn.
-  - Lazy-load từng model bằng `lru_cache`.
-  - Trả về `list[ClaimVerdict]` với `evidence` là đoạn văn (passage) tốt nhất.
-- **DoD:** baseline đã có kết quả lưu trong `reports/` (hoặc ghi rõ đang chờ file parquet), `hf_verifier.py` import sạch và đúng type hints theo `readifine/schemas.py`.
+### Nhiệm vụ B-3: Soạn sẵn bộ tài liệu Học thuật & Trình bày (`docs/`)
+Viết bằng **tiếng Việt rõ ràng, chuẩn thuật ngữ NLP**, bám sát đúng kiến trúc & code thực tế của repo:
+1. **`docs/TECHNICAL_REPORT.md` — Báo cáo kỹ thuật dự án Readifine:**
+   - Phát biểu bài toán *Automated Fact-Checking* cho tin tức tiếng Việt (tham chiếu hướng tiếp cận FEVER: Claim Extraction → Evidence Retrieval → Claim Verification).
+   - Kiến trúc 2 luồng của Readifine & ánh xạ từng module sang bài toán NLP + họ kiến trúc Transformer (Encoder-only: `mDeBERTa-v3`, `ELECTRA NER`, `bge-m3` Bi-encoder, `bge-reranker-v2-m3` Cross-encoder, `ViSoBERT`; Encoder–Decoder: `ViT5`; Decoder-only + Grounding/RAG: `Gemini`).
+   - Quy trình chuẩn hóa & khử rò rỉ dữ liệu trên 6 bộ dữ liệu tiếng Việt (`ViFactCheck`, `ViNLI`, `ViWikiFC`, `XNLI-vi`, `ReINTEL`, `PhoNER_COVID19` — nêu rõ các phát hiện thực nghiệm như `ReINTEL` test không nhãn, khử 88 bài trùng, `PhoNER` validation trùng test).
+   - Kết quả thực nghiệm: điền sẵn đầy đủ bảng Baseline đã chạy thật trong `reports/` (`mDeBERTa` zero-shot trên 1.447 mẫu ViFactCheck test: Accuracy `0.7816`, Macro-F1 `0.7827`; so sánh cùng 200 mẫu: Gemini `0.8554` vs `mDeBERTa` `0.7910`), và chừa dòng `<!-- TODO_FINETUNE_METRICS -->` sẵn sàng điền điểm sau fine-tune.
+   - Thảo luận hạn chế & hướng phát triển (vì sao dùng *"Điểm tín hiệu tin cậy"* thay vì hứa hẹn *"% thật/giả"*).
+2. **`docs/PRESENTATION_SLIDES.md` — Nội dung chi tiết 9–10 slide thuyết trình:**
+   - Chia từng Slide (`## Slide 1: ...` → bullet ngắn gọn chiếu trên màn hình + mục `**Lời dẫn thuyết trình (Speaker notes):**` 3–4 câu tự nhiên để người dùng đọc/nói trước giảng viên).
+   - Cũng đánh dấu `<!-- TODO_FINETUNE_METRICS -->` tại slide Thực nghiệm.
+3. **`docs/QA_DEFENSE.md` — 10 câu hỏi phản biện giảng viên NLP dễ hỏi nhất & câu trả lời mẫu:**
+   - Ví dụ: *"Tại sao không chỉ gọi mỗi Gemini API mà cần pipeline Hugging Face?"*, *"Tại sao không kết luận bài báo 85% là thật?"*, *"Bi-encoder (`bge-m3`) và Cross-encoder (`bge-reranker-v2-m3`) khác nhau thế nào?"*, *"Xử lý đặc thù tiếng Việt và rò rỉ dữ liệu ra sao?"*, *"Tại sao đoạn văn dài làm giảm điểm NLI và nhóm đã xử lý thế nào?"*...
 
-### Giai đoạn 3 — Tests & Review vòng 1
-- Viết `tests/test_hf_verifier.py` (mock cả 3 model, không tải trọng số hay gọi mạng).
-- Review code GĐ1–2 của Agent A (`scripts/prepare_data.py`, `notebooks/02_*.ipynb`, `03_*.ipynb`, `04_*.ipynb`) — kiểm tra mapping nhãn, leakage train/test, tách từ cho PhoBERT, xử lý lỗi.
-- Ghi toàn bộ nhận xét (kèm file/dòng và mức độ ưu tiên) vào `reports/review_round1.md`.
-- **DoD:** tests xanh, `reports/review_round1.md` rõ ràng để Agent A sửa trực tiếp.
+---
 
-### Giai đoạn 4 — Đánh giá sau fine-tune
-- Khi người dùng báo đã có model fine-tune (`khgngx/...`), chạy `scripts/evaluate.py` trên cùng `data/processed/vifactcheck_test.parquet` → `reports/finetuned_<name>.json` & `.md`.
-- Tạo bảng so sánh trước/sau (zero-shot vs fine-tune vs Gemini) tại `reports/comparison.md`.
-- **DoD:** `reports/comparison.md` đủ số liệu Accuracy, Macro-F1, P/R/F1 từng lớp.
+## 4. Nhiệm vụ ngay khi người dùng báo Colab đã train xong (Chặng B)
+Khi người dùng gửi repo ID model đã fine-tune (ví dụ `khgngx/mdeberta-v3-vi-factcheck` và/hoặc `khgngx/visobert-reintel`):
+1. Chạy `scripts/evaluate.py` trên:
+   - Toàn bộ `../Readifine/data/processed/vifactcheck_test.parquet` (1.447 mẫu) → `reports/finetuned_mdeberta.json` & `.md`.
+   - Cùng tập 200 mẫu (`--limit 200`) → `reports/finetuned_mdeberta_n200.json` & `.md`.
+   - *(Nếu có model ReINTEL)* `../Readifine/data/processed/reintel_test.parquet` (`--task reintel`) → `reports/finetuned_reintel.json` & `.md`.
+2. Tổng hợp bảng so sánh **Trước fine-tune vs Sau fine-tune vs Gemini** vào `reports/comparison.md` và cập nhật `reports/README.md`.
+3. Thay thế `<!-- TODO_FINETUNE_METRICS -->` trong `docs/TECHNICAL_REPORT.md` và `docs/PRESENTATION_SLIDES.md` bằng số liệu thật + nhận xét ngắn về mức cải thiện.
 
-### Giai đoạn 5 — Review cuối & kiểm chứng toàn bộ
-- Review lại toàn bộ thay đổi sau merge.
-- Chạy `uv run pytest -q` và `uv run ruff check .` đảm bảo sạch.
-- Ghi kết luận vào `reports/review_final.md`.
-- **DoD:** toàn bộ test pass, ruff sạch, không còn blocker kỹ thuật.
-
-## 5. Cách báo lại cuối mỗi giai đoạn
-Trả lời ngắn gọn cho người dùng gồm:
-1. Danh sách file đã tạo/sửa.
-2. Lệnh kiểm tra đã chạy.
-3. Kết quả (hoặc điểm đang chờ từ Agent A / người dùng).
+## 5. Kiểm tra trước khi báo hoàn thành mỗi chặng
+```bash
+uv run ruff check .
+uv run pytest -q
+```
+Commit gọn trên nhánh `feat/claude` và báo lại danh sách file + kết quả kiểm thử cho người dùng.
