@@ -38,13 +38,13 @@
 }
 
 @keyframes rfFloatSlow {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-6px); }
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-13px) rotate(-1.2deg); }
 }
 
 @keyframes rfFloatAlt {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(5px); }
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(11px) rotate(1.2deg); }
 }
 
 @keyframes rfMascotBob {
@@ -425,13 +425,13 @@
 .rf-m-card-f1 {
   top: 22px;
   left: 14px;
-  animation: rfFloatSlow 5.8s ease-in-out infinite;
+  animation: rfFloatSlow 4.2s ease-in-out infinite;
 }
 
 .rf-m-card-lat {
   top: 150px;
   left: 0px;
-  animation: rfFloatAlt 6.4s 0.6s ease-in-out infinite;
+  animation: rfFloatAlt 4.8s 0.6s ease-in-out infinite;
 }
 
 .rf-m-card-chk {
@@ -441,13 +441,13 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  animation: rfFloatAlt 5.4s 0.3s ease-in-out infinite;
+  animation: rfFloatAlt 3.9s 0.3s ease-in-out infinite;
 }
 
 .rf-m-card-mod {
   bottom: 44px;
   right: 4px;
-  animation: rfFloatSlow 6.2s 0.9s ease-in-out infinite;
+  animation: rfFloatSlow 4.5s 0.9s ease-in-out infinite;
 }
 
 .rf-m-num {
@@ -923,13 +923,14 @@
 .rf-pipe-node:hover .rf-pipe-node-ic { rotate: 360deg; scale: 1.25; }
 
 @media (prefers-reduced-motion: reduce) {
-  .rf-orbit, .rf-orbit .rf-m-card, .rf-hub, .rf-hub-ring, .rf-pipe-arrow, .rf-sig { animation: none !important; transition: none !important; }
+  .rf-orbit, .rf-hub, .rf-hub-ring, .rf-pipe-arrow, .rf-sig { animation: none !important; transition: none !important; }
   .rf-hero-right:hover .rf-orbit, .rf-hero-right:hover .rf-orbit .rf-m-card { rotate: 0deg; scale: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* Thẻ quanh mascot và mascot vẫn trôi nhẹ (chỉ dịch dọc, chậm); hiệu ứng khác tắt. */
   .rf-nav, .rf-hero-left, .rf-hero-right, .rf-trust-wrap,
-  .rf-mascot-svg, .rf-mascot-glow, .rf-m-card, .rf-branch-pulse {
+  .rf-mascot-glow, .rf-branch-pulse {
     animation: none !important;
   }
 }
