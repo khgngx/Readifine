@@ -1,14 +1,18 @@
 """Tổng hợp các tín hiệu của Luồng 1 thành LogicReport."""
 
+from readifine.config import get_settings
 from readifine.logic_check.heuristics import numbers_present, sensational_language
 from readifine.logic_check.ner import source_attribution
 from readifine.logic_check.nli import headline_consistency
+from readifine.logic_check.reintel import SIGNAL_NAME as REINTEL_SIGNAL_NAME
+from readifine.logic_check.reintel import reintel_reliability
 from readifine.schemas import Article, LogicReport, Signal
 
-# Trọng số cho từng tín hiệu khi tính Điểm tín hiệu tin cậy.
+# Trọng số cho từng tín hiệu khi tính Điểm tín hiệu tin cậy (tự chuẩn hóa theo tổng trọng số).
 _SIGNAL_WEIGHTS = {
     "Nhất quán tiêu đề ↔ nội dung": 0.35,
     "Dẫn nguồn & thực thể": 0.30,
+    REINTEL_SIGNAL_NAME: 0.30,
     "Ngôn ngữ trung tính": 0.20,
     "Số liệu & mốc thời gian": 0.15,
 }
@@ -17,7 +21,12 @@ _SIGNAL_WEIGHTS = {
 def _safe_run(name: str, fn) -> Signal:
     """Bọc lỗi cho từng tín hiệu để một model lỗi không làm sập toàn bộ luồng."""
     try:
-        return fn()
+        res = fn()
+        if res is None:
+            return Signal(
+                name=name, score=None, explanation="Chưa cấu hình model cho tín hiệu này."
+            )
+        return res
     except Exception as exc:  # noqa: BLE001
         return Signal(name=name, score=None, explanation=f"Lỗi khi chạy tín hiệu: {exc}")
 
@@ -33,6 +42,14 @@ def run_logic_check(article: Article) -> LogicReport:
             lambda: headline_consistency(article.title, article.text),
         ),
     ]
+
+    if get_settings().reintel_model:
+        signals.append(
+            _safe_run(
+                REINTEL_SIGNAL_NAME,
+                lambda: reintel_reliability(article.title, article.text),
+            )
+        )
 
     weighted_sum = 0.0
     total_weight = 0.0

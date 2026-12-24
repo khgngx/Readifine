@@ -1,24 +1,40 @@
 <a id="readme-top"></a>
 
-[![Forks][forks-shield]][forks-url]
-[![Stargazers][stars-shield]][stars-url]
-[![Issues][issues-shield]][issues-url]
-
 <br />
 <div align="center">
-  <h3 align="center">Readifine</h3>
+  <a href="https://github.com/khgngx/Readifine">
+    <img src=".github/assets/logo.png" alt="Readifine logo" width="120" height="120">
+  </a>
+
+  <h1 align="center">Readifine</h1>
 
   <p align="center">
-    Credibility signals and source cross-checking for Vietnamese news, built with Streamlit, Hugging Face models and Gemini.
+    <b>Kiểm chứng tin tức tiếng Việt với bằng chứng đa nguồn mở.</b>
     <br />
-    <a href="https://github.com/khgngx/Readifine"><strong>Explore the docs »</strong></a>
+    Credibility signals and real-time source cross-checking for Vietnamese news, built with Streamlit, Hugging Face models and Gemini.
     <br />
     <br />
+    <a href="#getting-started"><strong>Get started »</strong></a>
+    &middot;
     <a href="https://github.com/khgngx/Readifine/issues/new?labels=bug">Report Bug</a>
     &middot;
     <a href="https://github.com/khgngx/Readifine/issues/new?labels=enhancement">Request Feature</a>
   </p>
+
+  <p align="center">
+    <img src="https://img.shields.io/badge/Macro--F1-0.783-7C3AED?style=for-the-badge" alt="Macro-F1 0.783">
+    <img src="https://img.shields.io/badge/Models-5_open--source-5B21B6?style=for-the-badge" alt="5 models">
+    <img src="https://img.shields.io/badge/Flows-2-C084FC?style=for-the-badge" alt="2 flows">
+    <img src="https://img.shields.io/badge/Colab-ready-F9AB00?style=for-the-badge&logo=googlecolab&logoColor=white" alt="Colab ready">
+  </p>
+
+  <img src=".github/assets/landing-preview.jpg" alt="Readifine landing page" width="520">
+  <p align="center"><sub>Landing page design: purple palette taken from the Readifine app icon.</sub></p>
 </div>
+
+[![Forks][forks-shield]][forks-url]
+[![Stargazers][stars-shield]][stars-url]
+[![Issues][issues-shield]][issues-url]
 
 <details>
   <summary>Table of Contents</summary>
@@ -48,23 +64,46 @@
   </ol>
 </details>
 
-## About The Project
+<a id="about-the-project"></a>
+
+## About The Project / Giới thiệu
 
 **Readifine** reads a Vietnamese news article from a URL or pasted text, scores the trust signals inside the article, and checks its main claims against outside sources.
 
-> **Note:** Readifine reports a *credibility signal score* with an explanation for each criterion. It does not state that an article is "X% true or fake".
+**Readifine** đọc một bài báo tiếng Việt (từ URL hoặc văn bản dán vào), chấm các tín hiệu đáng tin cậy ngay trong bài và đối chiếu các nhận định chính với những nguồn bên ngoài.
 
-### Features
+> **Note / Lưu ý:** Readifine reports a *credibility signal score* with an explanation for each criterion. It does not state that an article is "X% true or fake". Readifine đưa ra *điểm tín hiệu tin cậy* kèm giải thích cho từng tiêu chí, không kết luận bài báo "đúng/sai X%".
 
-* **Flow 1, internal checks (runs locally):** headline and body consistency (NLI), source attribution and named entities (NER), sensational language, and how specific the numbers and dates are.
-* **Flow 2, source cross-checking:** Gemini extracts claims, finds related articles with Google Search Grounding, and labels each claim `supported`, `contradicted` or `not_mentioned`.
-* **Open-source verifier:** `bge-m3` retrieval, `bge-reranker-v2-m3` reranking and NLI, shown next to the Gemini verdicts.
-* Fallback to other Gemini models and to Bing / Google News RSS when a request fails.
-* On-disk cache and recent analysis history.
+### Features / Tính năng
+
+| | Flow 1: Internal logic / Luồng 1: Logic nội tại | Flow 2: Real-time cross-check / Luồng 2: Đối chiếu 5 nguồn |
+|---|---|---|
+| **What it does / Chức năng** | Scores trust signals inside the article. Chấm tín hiệu tin cậy trong bài | Compares each claim with up to 5 related articles. So từng nhận định với tối đa 5 bài liên quan |
+| **Signals** | Title vs content (NLI), entities and sources (NER), clickbait, numbers and dates | Gemini Grounding, `bge-m3` retrieval, `bge-reranker-v2-m3`, cross-encoder NLI |
+| **Output / Kết quả** | Radar chart and weighted score. Biểu đồ radar và điểm tổng hợp | `supported` / `contradicted` / `not_mentioned` per claim |
+| **Runs / Chạy ở** | Locally (chạy local) | Gemini API, with Bing / Google News RSS fallback |
+
+* **Scientific Workbench (4 tabs):** radar and weighted score, paragraph-level NLI, inline NER and clickbait highlighting, and a Text Representation lab (BoW, N-grams, TF-IDF, cosine VSM vs NLI, t-SNE/PCA) that maps the course syllabus onto the pipeline.
+* **Landing page** with idle and hover animations, and URL hand-off to the app (`?mode=app&url=...`).
+* **3 one-click demo articles / 3 bài mẫu bấm là chạy**, on-disk cache and recent analysis history.
+* **Fine-tuning notebooks** for ViFactCheck, ReINTEL and PhoNER on Colab, with prepared datasets in `data/processed/`.
+
+### Pipeline / Quy trình
+
+```mermaid
+flowchart LR
+    A[Article URL or text] --> B[Extractor]
+    B --> C[Flow 1: NLI + NER + heuristics]
+    B --> D[Flow 2: Claims -> Search -> bge-m3 -> Reranker -> NLI]
+    C --> E[Credibility signal report]
+    D --> E
+```
 
 <p align="right"><a href="#readme-top"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/top-dark.svg"><img src=".github/assets/top-light.svg" width="26" height="26" alt="Back to top"></picture></a></p>
 
-### Built With
+<a id="built-with"></a>
+
+### Built With / Công nghệ
 
 * [![Python][Python-shield]][Python-url]
 * [![Streamlit][Streamlit-shield]][Streamlit-url]
@@ -74,12 +113,19 @@
 
 <p align="right"><a href="#readme-top"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/top-dark.svg"><img src=".github/assets/top-light.svg" width="26" height="26" alt="Back to top"></picture></a></p>
 
-### Project Structure
+<a id="project-structure"></a>
+
+### Project Structure / Cấu trúc dự án
 
 ```txt
 .
-├── app.py                  # Streamlit UI
+├── app.py                  # Streamlit UI (landing + workbench)
+├── web/index.html          # standalone landing page
 ├── readifine/
+│   ├── landing.py          # landing page HTML/CSS (liquid glass, animations)
+│   ├── ui_views.py         # workbench tabs, charts, highlighter
+│   ├── demo_presets.py     # one-click demo articles
+│   ├── assets/app_icon.png # mascot icon
 │   ├── extractor.py        # article extraction from URL or text
 │   ├── logic_check/        # Flow 1: NLI, NER, heuristics, scoring
 │   └── cross_check/        # Flow 2: claims, search, verifiers, cache
@@ -93,14 +139,20 @@
 
 <p align="right"><a href="#readme-top"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/top-dark.svg"><img src=".github/assets/top-light.svg" width="26" height="26" alt="Back to top"></picture></a></p>
 
-## Getting Started
+<a id="getting-started"></a>
 
-### Prerequisites
+## Getting Started / Bắt đầu
+
+<a id="prerequisites"></a>
+
+### Prerequisites / Yêu cầu
 
 * [uv](https://docs.astral.sh/uv/) and Python 3.12
 * A [Gemini API key](https://aistudio.google.com/apikey) for Flow 2
 
-### Installation
+<a id="installation"></a>
+
+### Installation / Cài đặt
 
 ```sh
 git clone https://github.com/khgngx/Readifine.git
@@ -109,7 +161,7 @@ uv sync
 cp .env.example .env
 ```
 
-Set your key in `.env` (never in `.env.example`, which is committed):
+Set your key in `.env` (never in `.env.example`, which is committed). Đặt key trong `.env`, tuyệt đối không đặt trong `.env.example` vì file này được commit:
 
 ```env
 GEMINI_API_KEY=your-key
@@ -123,7 +175,9 @@ uv run python scripts/download_models.py
 
 <p align="right"><a href="#readme-top"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/top-dark.svg"><img src=".github/assets/top-light.svg" width="26" height="26" alt="Back to top"></picture></a></p>
 
-## Usage
+<a id="usage"></a>
+
+## Usage / Sử dụng
 
 ### Run the app
 
@@ -131,7 +185,7 @@ uv run python scripts/download_models.py
 uv run streamlit run app.py
 ```
 
-Paste an article URL or its text, then read the two flows side by side.
+Paste an article URL or its text, then read the two flows side by side. Dán URL hoặc nội dung bài báo, rồi xem hai luồng phân tích cạnh nhau.
 
 ### Tests and lint
 
@@ -148,12 +202,15 @@ uv run ruff check .
 | [02 Fact-check fine-tuning](notebooks/02_finetune_factcheck.ipynb) | mDeBERTa on ViFactCheck and ViNLI |
 | [03 ReINTEL fine-tuning](notebooks/03_finetune_reintel.ipynb) | ViSoBERT reliable / unreliable classifier |
 | [04 NER fine-tuning](notebooks/04_finetune_ner.ipynb) | Optional NER experiment on PhoNER_COVID19 |
+| [05 Check fine-tuned models](notebooks/05_check_finetuned_models.ipynb) | Colab-only evaluation of the three fine-tuned models against baselines, with a PASS/FAIL verdict |
 
 Each one opens in Colab, for example [notebook 02](https://colab.research.google.com/github/khgngx/Readifine/blob/main/notebooks/02_finetune_factcheck.ipynb).
 
 <p align="right"><a href="#readme-top"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/top-dark.svg"><img src=".github/assets/top-light.svg" width="26" height="26" alt="Back to top"></picture></a></p>
 
-## Evaluation
+<a id="evaluation"></a>
+
+## Evaluation / Đánh giá
 
 Prepare the datasets, then score any Hugging Face NLI model or Gemini:
 
@@ -173,12 +230,16 @@ On the full test set (1,447 samples) the zero-shot mDeBERTa scores 0.782 accurac
 
 <p align="right"><a href="#readme-top"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/top-dark.svg"><img src=".github/assets/top-light.svg" width="26" height="26" alt="Back to top"></picture></a></p>
 
-## Roadmap
+<a id="roadmap"></a>
+
+## Roadmap / Lộ trình
 
 - [x] Two-flow Streamlit app
 - [x] Open-source claim verifier and evaluation script
 - [x] Data preparation and fine-tuning notebooks
 - [x] Zero-shot baselines
+- [x] Landing page and scientific workbench UI
+- [x] Text Representation lab tied to the NLP syllabus
 - [ ] Evaluate the fine-tuned fact-checking model
 - [ ] Use the ReINTEL classifier in Flow 1
 
@@ -186,7 +247,9 @@ See the [roadmap](docs/ROADMAP.md) and the [open issues](https://github.com/khgn
 
 <p align="right"><a href="#readme-top"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/top-dark.svg"><img src=".github/assets/top-light.svg" width="26" height="26" alt="Back to top"></picture></a></p>
 
-## Contributing
+<a id="contributing"></a>
+
+## Contributing / Đóng góp
 
 1. Fork the Project
 2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
@@ -194,17 +257,21 @@ See the [roadmap](docs/ROADMAP.md) and the [open issues](https://github.com/khgn
 4. Push to the Branch (`git push origin feature/AmazingFeature`)
 5. Open a Pull Request
 
-Please respect each news site's `robots.txt` and terms of use, and only show short excerpts with a link to the original article.
+Please respect each news site's `robots.txt` and terms of use, and only show short excerpts with a link to the original article. Vui lòng tôn trọng `robots.txt` và điều khoản của các trang báo, chỉ hiển thị trích đoạn ngắn kèm link bài gốc.
 
 <p align="right"><a href="#readme-top"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/top-dark.svg"><img src=".github/assets/top-light.svg" width="26" height="26" alt="Back to top"></picture></a></p>
 
-## License
+<a id="license"></a>
 
-No explicit license file is currently included in this repository. Contact the author for usage permissions.
+## License / Giấy phép
+
+No explicit license file is currently included in this repository. Contact the author for usage permissions. Repo chưa có file giấy phép, vui lòng liên hệ tác giả để xin phép sử dụng.
 
 <p align="right"><a href="#readme-top"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/top-dark.svg"><img src=".github/assets/top-light.svg" width="26" height="26" alt="Back to top"></picture></a></p>
 
-## Contact
+<a id="contact"></a>
+
+## Contact / Liên hệ
 
 Nguyen Van Khang - [@khgngx](https://github.com/khgngx)
 
@@ -212,7 +279,9 @@ Project Link: [https://github.com/khgngx/Readifine](https://github.com/khgngx/Re
 
 <p align="right"><a href="#readme-top"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/top-dark.svg"><img src=".github/assets/top-light.svg" width="26" height="26" alt="Back to top"></picture></a></p>
 
-## Collaborators
+<a id="collaborators"></a>
+
+## Collaborators / Thành viên
 
 <p>
   <a href="https://github.com/khgngx"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/khgngx-dark.png"><img src=".github/assets/khgngx-light.png" width="140" alt="Khang (@khgngx)"></picture></a>&nbsp;&nbsp;&nbsp;<a href="https://antigravity.google/"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/anti-dark.png"><img src=".github/assets/anti-light.png" width="140" alt="Anti (Antigravity)"></picture></a>&nbsp;&nbsp;&nbsp;<a href="https://claude.ai/"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/claude-dark.png"><img src=".github/assets/claude-light.png" width="140" alt="Claude (Claude Code)"></picture></a>
@@ -220,7 +289,9 @@ Project Link: [https://github.com/khgngx/Readifine](https://github.com/khgngx/Re
 
 <p align="right"><a href="#readme-top"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/top-dark.svg"><img src=".github/assets/top-light.svg" width="26" height="26" alt="Back to top"></picture></a></p>
 
-## Acknowledgments
+<a id="acknowledgments"></a>
+
+## Acknowledgments / Lời cảm ơn
 
 * Datasets: ViFactCheck, ViNLI, XNLI, ViWikiFC, ReINTEL, PhoNER_COVID19
 * [Hugging Face](https://huggingface.co/)
