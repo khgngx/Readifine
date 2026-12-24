@@ -11,9 +11,8 @@ import xml.etree.ElementTree as ET
 import trafilatura
 from google.genai import types
 
-from readifine.config import get_settings
 from readifine.cross_check.cache import normalize_url
-from readifine.cross_check.gemini_client import get_client
+from readifine.cross_check.gemini_client import generate_with_fallback
 from readifine.schemas import Article, SourceArticle
 
 _REDIRECT_HOSTS = ("vertexaisearch.cloud.google.com", "news.google.com")
@@ -50,6 +49,34 @@ def _search_query_from_title(title: str) -> str:
     cleaned = re.sub(r"[^\w\sÀ-ỹ.,/-]", " ", title)
     words = cleaned.split()
     return " ".join(words[:14]).strip()
+
+
+def _is_same_article_title(
+    orig_title: str, cand_title: str, orig_host: str, cand_host: str
+) -> bool:
+    """Kiểm tra tiêu đề ứng viên có phải chính bài gốc (hoặc bản đăng lại y nguyên) không."""
+    t1 = re.sub(r"\s+", " ", orig_title.strip().lower())
+    t2_raw = re.split(r"\s+[-|–]\s+", cand_title.strip())[0]
+    t2 = re.sub(r"\s+", " ", t2_raw.strip().lower())
+    if not t1 or not t2:
+        return False
+    if orig_host and orig_host == cand_host and (t1 == t2 or t1 in t2 or t2 in t1):
+        return True
+    if any(h in cand_host for h in _SYNDICATION_HOSTS) and (t1 == t2 or t1 in t2):
+        return True
+    return False
+
+
+def _resolve_redirect_url(url: str, timeout: int = 4) -> str:
+    """Giải URL chuyển hướng (ví dụ vertexaisearch) về URL bài báo thật nếu có thể."""
+    if "vertexaisearch.cloud.google.com" not in url:
+        return url
+    try:
+        req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
+            return resp.geturl() or url
+    except Exception:  # noqa: BLE001
+        return url
 
 
 def _fetch_bing_news_rss(query: str, timeout: int = 8) -> list[SourceArticle]:
@@ -106,18 +133,13 @@ def _fetch_google_news_rss(query: str, timeout: int = 8) -> list[SourceArticle]:
 
 
 def search_news_rss_fallback(article: Article, k: int = 5) -> tuple[list[SourceArticle], str]:
-    """Tìm nguồn báo tiếng Việt qua Bing/Google News RSS + trích nội dung bằng trafilatura.
-
-    Dùng tự động khi Gemini Google Search Grounding hết quota free-tier (429) hoặc khi
-    chạy chế độ mã nguồn mở không dùng Gemini.
-    """
+    """Tìm nguồn báo tiếng Việt qua Bing/Google News RSS + trích nội dung bằng trafilatura."""
     query = _search_query_from_title(article.title)
     if not query:
         return [], ""
 
     orig_norm = normalize_url(article.url) if article.url else None
     orig_host = urllib.parse.urlparse(orig_norm).netloc if orig_norm else ""
-    orig_title_norm = re.sub(r"\s+", " ", article.title.strip().lower())
 
     candidates: list[SourceArticle] = []
     for fetcher in (_fetch_bing_news_rss, _fetch_google_news_rss):
@@ -143,12 +165,9 @@ def search_news_rss_fallback(article: Article, k: int = 5) -> tuple[list[SourceA
     for cand in candidates:
         norm = normalize_url(cand.url)
         host = urllib.parse.urlparse(norm).netloc
-        title_norm = re.sub(r"\s+", " ", cand.title.strip().lower())
         if norm in seen_urls or (orig_norm and norm == orig_norm):
             continue
-        # Bỏ trang đăng lại y nguyên tiêu đề bài gốc (ví dụ MSN đăng lại VnExpress)
-        is_syndicated = any(h in host for h in _SYNDICATION_HOSTS)
-        if orig_host and is_syndicated and orig_title_norm in title_norm:
+        if _is_same_article_title(article.title, cand.title, orig_host, host):
             continue
         seen_urls.add(norm)
         sources.append(cand)
@@ -183,8 +202,6 @@ def find_related_sources(article: Article, k: int = 5) -> tuple[list[SourceArtic
     grounded_context = ""
 
     try:
-        client = get_client()
-        model = get_settings().gemini_model
         exclude_note = (
             f"Không lấy lại đúng bài gốc tại URL: {article.url}\n" if article.url else ""
         )
@@ -202,8 +219,7 @@ def find_related_sources(article: Article, k: int = 5) -> tuple[list[SourceArtic
             f"Trích đoạn:\n{article.text[:1500]}"
         )
 
-        response = client.models.generate_content(
-            model=model,
+        response = generate_with_fallback(
             contents=prompt,
             config=types.GenerateContentConfig(
                 tools=[types.Tool(google_search=types.GoogleSearch())],
@@ -212,6 +228,7 @@ def find_related_sources(article: Article, k: int = 5) -> tuple[list[SourceArtic
         )
 
         orig_norm = normalize_url(article.url) if article.url else None
+        orig_host = urllib.parse.urlparse(orig_norm).netloc if orig_norm else ""
         seen_urls: set[str] = set()
         chunk_snippets: dict[int, list[str]] = {}
 
@@ -232,12 +249,16 @@ def find_related_sources(article: Article, k: int = 5) -> tuple[list[SourceArtic
                 web = getattr(chunk, "web", None)
                 if not web:
                     continue
-                url = (getattr(web, "uri", None) or "").strip()
-                title = (getattr(web, "title", None) or "").strip() or url
-                if not url:
+                raw_url = (getattr(web, "uri", None) or "").strip()
+                title = (getattr(web, "title", None) or "").strip() or raw_url
+                if not raw_url:
                     continue
+                url = _resolve_redirect_url(raw_url)
                 norm = normalize_url(url)
+                cand_host = urllib.parse.urlparse(norm).netloc
                 if norm in seen_urls or (orig_norm and norm == orig_norm):
+                    continue
+                if _is_same_article_title(article.title, title, orig_host, cand_host):
                     continue
                 seen_urls.add(norm)
                 snippets = chunk_snippets.get(idx, [])
@@ -305,25 +326,32 @@ def collect_source_passages(
 
     fetched = 0
     for src in sources:
+        resolved_url = _resolve_redirect_url(src.url)
+        is_redirect = any(host in resolved_url for host in _REDIRECT_HOSTS)
+        if fetched < max_fetch_sources and not is_redirect:
+            try:
+                raw_html = trafilatura.fetch_url(resolved_url)
+                extracted = (
+                    trafilatura.extract(raw_html, include_comments=False) if raw_html else None
+                )
+                if extracted:
+                    fetched += 1
+                    for p in _split_into_passages(extracted)[:max_passages_per_source]:
+                        _add(p, src.url)
+                    continue
+            except Exception:  # noqa: BLE001
+                pass
+
         if src.snippet:
             for p in _split_into_passages(src.snippet):
                 _add(p, src.url)
 
-        if fetched >= max_fetch_sources:
-            continue
-        if any(host in src.url for host in _REDIRECT_HOSTS):
-            continue
-        try:
-            raw_html = trafilatura.fetch_url(src.url)
-            extracted = trafilatura.extract(raw_html, include_comments=False) if raw_html else None
-            if extracted:
-                fetched += 1
-                for p in _split_into_passages(extracted)[:max_passages_per_source]:
-                    _add(p, src.url)
-        except Exception:  # noqa: BLE001
-            continue
-
-    if grounded_context and "KHÔNG TÌM THẤY NGUỒN LIÊN QUAN" not in grounded_context.upper():
+    # Chỉ dùng văn bản tổng hợp của Gemini làm fallback cuối khi không tải được đoạn bài báo thật.
+    if (
+        not collected
+        and grounded_context
+        and "KHÔNG TÌM THẤY NGUỒN LIÊN QUAN" not in grounded_context.upper()
+    ):
         default_url = sources[0].url if len(sources) == 1 else None
         for p in _split_into_passages(grounded_context)[:12]:
             _add(p, default_url)

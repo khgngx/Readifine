@@ -13,7 +13,7 @@ from readifine.cross_check.cache import (
 from readifine.cross_check.search import _split_into_passages
 from readifine.cross_check.verifier import verify_claims
 from readifine.logic_check.heuristics import sensational_language
-from readifine.logic_check.nli import _extract_entailment_score
+from readifine.logic_check.nli import _candidate_premises, _extract_entailment_score
 from readifine.schemas import Article, Claim, LogicReport, Signal
 
 
@@ -86,3 +86,16 @@ def test_sensational_language_does_not_penalize_emergency_stop_news() -> None:
 def test_extract_entailment_score_supports_both_xnli_and_finetuned_labels() -> None:
     assert _extract_entailment_score([[{"label": "entailment", "score": 0.81}]]) == 0.81
     assert _extract_entailment_score([[{"label": "supported", "score": 0.74}]]) == 0.74
+
+
+def test_candidate_premises_skips_echoed_headline_and_builds_windows() -> None:
+    title = "Pin dự phòng của khách cháy trên metro Bến Thành - Suối Tiên"
+    body = (
+        f"{title}\n"
+        "TP HCM Pin dự phòng của nam hành khách bốc cháy khi tàu metro dừng tại ga Nhà hát.\n"
+        "Sự cố xảy ra khoảng 9h50 trên đoàn tàu số hiệu 0901 hướng đi Suối Tiên."
+    )
+    windows = _candidate_premises(title, body)
+    assert len(windows) >= 2
+    assert all(w.lower() != title.lower() for w in windows)
+

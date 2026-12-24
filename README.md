@@ -146,7 +146,7 @@ uv run ruff check .
 |---|---|
 | [01 Pipeline demo](notebooks/01_pipeline_demo.ipynb) | Chains the Hugging Face models and shows their code |
 | [02 Fact-check fine-tuning](notebooks/02_finetune_factcheck.ipynb) | mDeBERTa on ViFactCheck and ViNLI |
-| [03 ReINTEL fine-tuning](notebooks/03_finetune_reintel.ipynb) | PhoBERT reliable / unreliable classifier |
+| [03 ReINTEL fine-tuning](notebooks/03_finetune_reintel.ipynb) | ViSoBERT reliable / unreliable classifier |
 | [04 NER fine-tuning](notebooks/04_finetune_ner.ipynb) | Optional NER experiment on PhoNER_COVID19 |
 
 Each one opens in Colab, for example [notebook 02](https://colab.research.google.com/github/khgngx/Readifine/blob/main/notebooks/02_finetune_factcheck.ipynb).

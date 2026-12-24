@@ -39,8 +39,10 @@ pythonpath = ["."]
 
 [dependency-groups]
 dev = [
+    "accelerate>=1.16.0",
     "ipykernel>=7.4.0",
     "nbformat>=5.11.1",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
+    "seqeval>=1.2.2",
 ]

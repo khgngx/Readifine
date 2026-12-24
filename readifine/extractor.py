@@ -43,6 +43,17 @@ def extract_from_url(url: str) -> Article:
     source = (data.get("sitename") or "").strip() or urlparse(cleaned_url).netloc or None
     published = (data.get("date") or "").strip() or None
 
+    # Loại dòng đầu nếu trafilatura lặp lại đúng tiêu đề trong thân bài
+    body_lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    if len(body_lines) > 1 and body_lines[0].lower() == title.lower():
+        text = "\n".join(body_lines[1:]).strip()
+
+    if len(text.split()) < 35 or "báo tiếng việt nhiều người xem nhất" in title.lower():
+        raise ValueError(
+            "URL này có vẻ đã chuyển hướng về trang chủ hoặc không còn bài viết chi tiết. "
+            "Hãy kiểm tra lại đường dẫn hoặc dán trực tiếp nội dung bài báo."
+        )
+
     return Article(
         url=cleaned_url,
         title=title,

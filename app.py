@@ -1,5 +1,6 @@
 """Giao diện Streamlit cho Readifine (Landing Page Liquid Glass + Không gian phân tích)."""
 
+import hashlib
 import re
 
 import pandas as pd
@@ -184,7 +185,7 @@ if article is not None:
     art_key = article_cache_key(article)
     logic_sig = f"logic:{settings.nli_model}|{settings.ner_model}"
     cross_sig = f"cross:{settings.gemini_model}"
-    hf_sig = f"hf:{settings.nli_model}|ref:{len(reference_text_input.strip())}"
+    ref_hash = hashlib.sha256(reference_text_input.strip().encode("utf-8")).hexdigest()[:12]
 
     st.divider()
     st.subheader(article.title)
@@ -331,6 +332,10 @@ if article is not None:
 
                 hf_verdicts: list[ClaimVerdict] | None = None
                 if enable_hf_verifier and hf_available and claims_for_hf:
+                    claims_digest = hashlib.sha256(
+                        "\n".join(c.text for c in claims_for_hf).encode("utf-8")
+                    ).hexdigest()[:12]
+                    hf_sig = f"hf:{settings.nli_model}|ref:{ref_hash}|claims:{claims_digest}"
                     hf_verdicts = (
                         None
                         if bypass_cache
@@ -358,16 +363,17 @@ if article is not None:
 
                 st.subheader("Kết quả từng nhận định")
                 if hf_verdicts is not None:
-                    agree = sum(
-                        1
-                        for g, h in zip(cross_report.verdicts, hf_verdicts, strict=False)
-                        if g.verdict == h.verdict
-                    )
-                    total_cmp = min(len(cross_report.verdicts), len(hf_verdicts))
-                    if total_cmp > 0:
+                    hf_by_claim = {h.claim.strip(): h.verdict for h in hf_verdicts}
+                    paired = [
+                        (g.verdict, hf_by_claim[g.claim.strip()])
+                        for g in cross_report.verdicts
+                        if g.claim.strip() in hf_by_claim
+                    ]
+                    if paired:
+                        agree = sum(1 for gv, hv in paired if gv == hv)
                         st.caption(
                             f"Độ đồng thuận Gemini ↔ Open-Source HF Verifier: "
-                            f"**{agree}/{total_cmp}** nhận định."
+                            f"**{agree}/{len(paired)}** nhận định."
                         )
                     t_gem, t_hf = st.tabs(
                         ["Gemini Grounding", "Open-Source HF (bge-m3 + Reranker + NLI)"]
