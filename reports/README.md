@@ -8,6 +8,8 @@
 | `review_round1.md` | Agent A commit `scripts/prepare_data.py` và notebook 02–04 |
 
 ## Lệnh chạy baseline
+Parquet bị gitignore nên không theo nhánh: khi chạy trong worktree `Readifine-claude`, đổi `--data` thành `../Readifine/data/processed/vifactcheck_test.parquet`.
+
 ```bash
 uv run python scripts/evaluate.py --model MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7 --data data/processed/vifactcheck_test.parquet --out reports/baseline_mdeberta.json
 uv run python scripts/evaluate.py --model gemini --data data/processed/vifactcheck_test.parquet --limit 200 --out reports/baseline_gemini.json
