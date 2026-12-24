@@ -74,6 +74,10 @@ Readifine/
 └── tests/                        # Unit test không cần mạng / API key
 ```
 
+## Kế hoạch phát triển
+
+Xem chi tiết các bước tuần tự, các nhánh song song, dữ liệu fine-tune và phân vai trong [`docs/ROADMAP.md`](docs/ROADMAP.md).
+
 ## Lưu ý đạo đức & kỹ thuật
 
 - Tôn trọng `robots.txt` và điều khoản sử dụng của từng trang báo; chỉ lưu/hiển thị trích đoạn ngắn kèm link về bài gốc.
