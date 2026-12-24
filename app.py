@@ -21,6 +21,7 @@ from readifine.cross_check.cache import (
     save_cached,
 )
 from readifine.cross_check.gemini_client import MissingApiKeyError
+from readifine.demo_presets import DEMO_PRESETS, DemoPreset
 from readifine.extractor import extract_from_text, extract_from_url
 from readifine.landing import build_streamlit_landing_html
 from readifine.logic_check import run_logic_check
@@ -97,6 +98,10 @@ with st.sidebar:
         st.warning("Gemini: chưa cấu hình `GEMINI_API_KEY`")
     st.caption(f"**NLI model:** `{settings.nli_model}`")
     st.caption(f"**NER model:** `{settings.ner_model}`")
+    if settings.reintel_model:
+        st.caption(f"**ReINTEL model:** `{settings.reintel_model}`")
+    else:
+        st.caption("**ReINTEL model:** *(chưa bật — đặt `REINTEL_MODEL` trong `.env`)*")
 
     bypass_cache = st.checkbox("Bỏ qua cache (chạy mới)", value=False)
     enable_hf_verifier = st.checkbox(
@@ -131,6 +136,20 @@ st.caption(
     "cho tin tức tiếng Việt."
 )
 
+selected_preset: DemoPreset | None = None
+with st.container():
+    st.caption("🧪 **Thử nhanh kịch bản Demo (1-Click — hoạt động cả khi mạng yếu):**")
+    preset_cols = st.columns(len(DEMO_PRESETS))
+    for col, preset in zip(preset_cols, DEMO_PRESETS, strict=True):
+        with col:
+            if st.button(
+                preset.button_label,
+                key=f"preset_{preset.key}",
+                help=preset.badge,
+                use_container_width=True,
+            ):
+                selected_preset = preset
+
 tab_url, tab_text = st.tabs(["Dán URL", "Dán nội dung"])
 
 with tab_url:
@@ -160,6 +179,11 @@ with tab_text:
     analyze_text = st.button("Phân tích nội dung", type="primary", key="btn_text")
 
 article: Article | None = selected_history_article
+if selected_preset is not None:
+    article = selected_preset.article
+    if not reference_text_input.strip() and selected_preset.reference_text:
+        reference_text_input = selected_preset.reference_text
+
 if analyze_url or analyze_text:
     try:
         with st.spinner("Đang đọc và trích xuất bài báo..."):
@@ -183,9 +207,9 @@ if analyze_url or analyze_text:
 
 if article is not None:
     art_key = article_cache_key(article)
-    logic_sig = f"logic:{settings.nli_model}|{settings.ner_model}"
-    cross_sig = f"cross:{settings.gemini_model}"
     ref_hash = hashlib.sha256(reference_text_input.strip().encode("utf-8")).hexdigest()[:12]
+    logic_sig = f"logic:{settings.nli_model}|{settings.ner_model}|{settings.reintel_model}"
+    cross_sig = f"cross:{settings.gemini_model}|ref:{ref_hash}"
 
     st.divider()
     st.subheader(article.title)
@@ -312,7 +336,11 @@ if article is not None:
                         "Đang đối chiếu với nguồn bên ngoài (Gemini)...", expanded=True
                     ) as status:
                         cross_report, claims_for_hf, grounded_ctx_for_hf = (
-                            run_cross_check_with_context(article, on_step=status.write)
+                            run_cross_check_with_context(
+                                article,
+                                on_step=status.write,
+                                extra_context=reference_text_input,
+                            )
                         )
                         save_cached("cross", art_key, cross_report, signature=cross_sig)
                         status.update(

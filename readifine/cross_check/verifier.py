@@ -178,6 +178,7 @@ def run_cross_check_with_context(
     article: Article,
     on_step: StepCallback | None = None,
     k_sources: int = 5,
+    extra_context: str = "",
 ) -> tuple[CrossCheckReport, list[Claim], str]:
     """Chạy Luồng 2 và trả kèm `(claims, grounded_context)` để tái sử dụng cho `hf_verifier`."""
 
@@ -197,11 +198,17 @@ def run_cross_check_with_context(
 
     _notify(f"Đã trích {len(claims)} nhận định. Đang tìm {k_sources} nguồn báo liên quan...")
     sources, grounded_context = find_related_sources(article, k=k_sources)
+    if extra_context.strip():
+        combined_ctx = (
+            f"{grounded_context}\n\nNguồn đối chiếu bổ sung:\n{extra_context.strip()}".strip()
+        )
+    else:
+        combined_ctx = grounded_context
 
     _notify(
         f"Tìm thấy {len(sources)} nguồn. Đang đối chiếu từng nhận định với thông tin tìm được..."
     )
-    verdicts, overall_summary = verify_claims(claims, sources, grounded_context)
+    verdicts, overall_summary = verify_claims(claims, sources, combined_ctx)
 
     _notify("Hoàn tất đối chiếu nguồn!")
     report = CrossCheckReport(
@@ -209,4 +216,4 @@ def run_cross_check_with_context(
         sources=sources,
         overall_summary=overall_summary,
     )
-    return report, claims, grounded_context
+    return report, claims, combined_ctx

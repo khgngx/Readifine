@@ -17,6 +17,7 @@ class Settings:
     gemini_model: str
     nli_model: str
     ner_model: str
+    reintel_model: str = ""
 
 
 @lru_cache(maxsize=1)
@@ -33,4 +34,5 @@ def get_settings() -> Settings:
             "NER_MODEL",
             "NlpHUST/ner-vietnamese-electra-base",
         ).strip(),
+        reintel_model=os.getenv("REINTEL_MODEL", "").strip(),
     )
