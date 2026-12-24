@@ -1,4 +1,4 @@
-"""Giao diện Streamlit cho Readifine MVP (hỗ trợ cache kết quả, lịch sử & HF Verifier)."""
+"""Giao diện Streamlit cho Readifine (Landing Page Liquid Glass + Không gian phân tích)."""
 
 import re
 
@@ -21,6 +21,7 @@ from readifine.cross_check.cache import (
 )
 from readifine.cross_check.gemini_client import MissingApiKeyError
 from readifine.extractor import extract_from_text, extract_from_url
+from readifine.landing import build_streamlit_landing_html
 from readifine.logic_check import run_logic_check
 from readifine.schemas import Article, Claim, ClaimVerdict, CrossCheckReport, LogicReport
 
@@ -29,6 +30,18 @@ VERDICT_LABELS = {
     "contradicted": "❌ Mâu thuẫn",
     "not_mentioned": "➖ Không đề cập",
 }
+
+WORKSPACE_CSS = """
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+html, body, [class*="css"] {
+  font-family: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+[data-testid="stAppViewContainer"] {
+  background: linear-gradient(180deg, #edf4ff 0%, #f8fbff 220px, #ffffff 480px);
+}
+</style>
+"""
 
 
 def _fallback_claims_from_article(article: Article, max_claims: int = 5) -> list[Claim]:
@@ -61,10 +74,21 @@ def _render_verdicts_table(verdicts: list[ClaimVerdict]) -> None:
 
 st.set_page_config(page_title="Readifine", page_icon="🔎", layout="wide")
 
+mode = st.query_params.get("mode", "landing")
+if mode != "app":
+    st.markdown(build_streamlit_landing_html(cta_href="?mode=app"), unsafe_allow_html=True)
+    st.stop()
+
+st.markdown(WORKSPACE_CSS, unsafe_allow_html=True)
+
 settings = get_settings()
 hf_available = has_hf_verifier()
 
 with st.sidebar:
+    if st.button("← Trang giới thiệu", use_container_width=True):
+        st.query_params["mode"] = "landing"
+        st.rerun()
+
     st.header("⚙️ Cấu hình & Cache")
     if settings.gemini_api_key:
         st.success(f"Gemini: `{settings.gemini_model}` (đã có key)")
@@ -81,7 +105,7 @@ with st.sidebar:
         help=(
             "So sánh trực tiếp kết quả Gemini với pipeline mã nguồn mở trên Hugging Face."
             if hf_available
-            else "Sẽ tự động bật sau khi merge nhánh `feat/claude` (`hf_verifier.py`)."
+            else "Yêu cầu module `hf_verifier.py`."
         ),
     )
 
@@ -140,12 +164,11 @@ if analyze_url or analyze_text:
         with st.spinner("Đang đọc và trích xuất bài báo..."):
             if analyze_url:
                 url_key = normalize_url(url_input)
+                hashlib_key = article_cache_key(Article(url=url_key, title="_", text="_"))
                 cached_art = (
                     None
                     if bypass_cache
-                    else load_cached("articles", hashlib_key := article_cache_key(
-                        Article(url=url_key, title="_", text="_")
-                    ), Article)
+                    else load_cached("articles", hashlib_key, Article)
                 )
                 if cached_art is not None:
                     article = cached_art
