@@ -22,7 +22,7 @@
   </p>
 
   <p align="center">
-    <img src="https://img.shields.io/badge/Macro--F1-0.783-7C3AED?style=for-the-badge" alt="Macro-F1 0.783">
+    <img src="https://img.shields.io/badge/Macro--F1-0.881-7C3AED?style=for-the-badge" alt="Macro-F1 0.881">
     <img src="https://img.shields.io/badge/Models-5_open--source-5B21B6?style=for-the-badge" alt="5 models">
     <img src="https://img.shields.io/badge/Flows-2-C084FC?style=for-the-badge" alt="2 flows">
     <img src="https://img.shields.io/badge/Colab-ready-F9AB00?style=for-the-badge&logo=googlecolab&logoColor=white" alt="Colab ready">
@@ -219,14 +219,23 @@ uv run python scripts/prepare_data.py
 uv run python scripts/evaluate.py --model <hf_id|gemini> --data data/processed/vifactcheck_test.parquet --out reports/<name>.json
 ```
 
-Zero-shot baselines on the same 200 samples of the ViFactCheck test set:
+Fine-tuned models against their baselines, evaluated on Colab:
+
+| Test set | Model | Accuracy | Macro-F1 |
+|---|---|---|---|
+| ViFactCheck (1,447) | mDeBERTa-v3 XNLI, zero-shot | 0.774 | 0.776 |
+| ViFactCheck (1,447) | mDeBERTa-v3, fine-tuned | 0.880 | **0.881** |
+| ReINTEL (429) | majority class | 0.832 | 0.454 |
+| ReINTEL (429) | ViSoBERT, fine-tuned | 0.881 | **0.776** |
+
+Gemini comparison on 200 ViFactCheck samples, before fine-tuning:
 
 | Model | Accuracy | Macro-F1 |
 |---|---|---|
 | `gemini-2.5-flash` | 0.860 | 0.855 |
-| mDeBERTa-v3 XNLI (not fine-tuned) | 0.790 | 0.791 |
+| mDeBERTa-v3 XNLI, zero-shot | 0.790 | 0.791 |
 
-On the full test set (1,447 samples) the zero-shot mDeBERTa scores 0.782 accuracy and 0.783 macro-F1. See [reports/](reports/).
+The fine-tuned model has not been scored on those 200 samples yet, so it is not directly comparable with Gemini. The app still uses the zero-shot model by default; set `NLI_MODEL=khgngx/mdeberta-v3-vi-factcheck` to use the fine-tuned one. See [reports/comparison.md](reports/comparison.md).
 
 <p align="right"><a href="#readme-top"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/top-dark.svg"><img src=".github/assets/top-light.svg" width="26" height="26" alt="Back to top"></picture></a></p>
 
@@ -240,8 +249,9 @@ On the full test set (1,447 samples) the zero-shot mDeBERTa scores 0.782 accurac
 - [x] Zero-shot baselines
 - [x] Landing page and scientific workbench UI
 - [x] Text Representation lab tied to the NLP syllabus
-- [ ] Evaluate the fine-tuned fact-checking model
-- [ ] Use the ReINTEL classifier in Flow 1
+- [x] Evaluate the fine-tuned fact-checking and ReINTEL models
+- [x] Optional ReINTEL signal in Flow 1 (`REINTEL_MODEL`)
+- [ ] Score the fine-tuned model on the Gemini comparison subset
 
 See the [roadmap](docs/ROADMAP.md) and the [open issues](https://github.com/khgngx/Readifine/issues).
 

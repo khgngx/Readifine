@@ -1,0 +1,7 @@
+{
+  "model": "khgngx/mdeberta-v3-vi-factcheck",
+  "n": 1447,
+  "max_length": 256,
+  "accuracy": 0.8804,
+  "macro_f1": 0.8806
+}
