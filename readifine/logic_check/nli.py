@@ -17,16 +17,16 @@ def _load_nli_pipeline() -> Any:
 
 
 def _extract_entailment_score(outputs: Any) -> float:
-    """Rút xác suất nhãn entailment từ kết quả text-classification."""
+    """Rút xác suất nhãn entailment/supported từ kết quả text-classification."""
     items = outputs[0] if outputs and isinstance(outputs[0], list) else outputs
     if not isinstance(items, list):
         raise ValueError(f"Định dạng đầu ra NLI không mong đợi: {type(outputs).__name__}")
 
     for item in items:
         label = str(item.get("label", "")).lower()
-        if "entail" in label:
+        if "entail" in label or "support" in label:
             return float(item["score"])
-    raise ValueError("Không tìm thấy nhãn 'entailment' trong đầu ra của model NLI.")
+    raise ValueError("Không tìm thấy nhãn 'entailment'/'supported' trong đầu ra của model NLI.")
 
 
 def headline_consistency(title: str, body: str) -> Signal:

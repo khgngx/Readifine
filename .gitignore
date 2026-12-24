@@ -9,3 +9,6 @@ models/
 *.egg-info/
 dist/
 build/
+data/raw/
+data/processed/
+.cache/

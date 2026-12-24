@@ -31,11 +31,12 @@ def source_attribution(text: str) -> Signal:
     entities = ner(snippet)
 
     counts = {"PER": 0, "ORG": 0, "LOC": 0}
+    tag_aliases = {"PER": ("PER", "NAME"), "ORG": ("ORG",), "LOC": ("LOC",)}
     sample_entities: list[str] = []
     for ent in entities:
         group = str(ent.get("entity_group", "")).upper()
-        for key in counts:
-            if key in group:
+        for key, aliases in tag_aliases.items():
+            if any(alias in group for alias in aliases):
                 counts[key] += 1
                 word = str(ent.get("word", "")).strip()
                 if word and word not in sample_entities and len(sample_entities) < 6:

@@ -56,6 +56,11 @@ Notebook [`notebooks/01_pipeline_demo.ipynb`](notebooks/01_pipeline_demo.ipynb) 
 | 4 | Kiểm tra logic (NLI) | `MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7` | DeBERTa-v3 |
 | 5 | Rerank độ liên quan của bằng chứng | `BAAI/bge-reranker-v2-m3` | XLM-RoBERTa |
 
+Các notebook fine-tune trên Google Colab T4 (tự tải dữ liệu trực tiếp từ HF, không cần upload file local):
+- [`notebooks/02_finetune_factcheck.ipynb`](notebooks/02_finetune_factcheck.ipynb) — fine-tune `mDeBERTa-v3-base-xnli` trên ViFactCheck + ViNLI ([Open in Colab](https://colab.research.google.com/github/khgngx/Readifine/blob/main/notebooks/02_finetune_factcheck.ipynb))
+- [`notebooks/03_finetune_reintel.ipynb`](notebooks/03_finetune_reintel.ipynb) — fine-tune `vinai/phobert-base-v2` trên ReINTEL, có tách từ & `class_weight` ([Open in Colab](https://colab.research.google.com/github/khgngx/Readifine/blob/main/notebooks/03_finetune_reintel.ipynb))
+- [`notebooks/04_finetune_ner.ipynb`](notebooks/04_finetune_ner.ipynb) — fine-tune NER trên PhoNER_COVID19, tách `dev` sạch từ `train` ([Open in Colab](https://colab.research.google.com/github/khgngx/Readifine/blob/main/notebooks/04_finetune_ner.ipynb))
+
 ## Cấu trúc thư mục
 
 ```text

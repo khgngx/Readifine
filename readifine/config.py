@@ -24,7 +24,7 @@ def get_settings() -> Settings:
     """Trả về cấu hình đã được cache."""
     return Settings(
         gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
-        gemini_model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip(),
+        gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip(),
         nli_model=os.getenv(
             "NLI_MODEL",
             "MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7",
