@@ -99,3 +99,61 @@ def test_load_data_rejects_contract_violations(
     pd.DataFrame(columns).to_parquet(path)
     with pytest.raises(ValueError, match=message):
         evaluate.load_data(path)
+
+
+class _FakeReintelPipeline:
+    def __init__(self, id2label: dict[int, str]) -> None:
+        self.model = SimpleNamespace(config=SimpleNamespace(id2label=id2label))
+
+    def __call__(self, texts: list[str], **kwargs: object) -> list[dict[str, str]]:
+        assert kwargs["max_length"] == 256
+        return [{"label": "unreliable" if "sốc" in text else "reliable"} for text in texts]
+
+
+@pytest.fixture
+def reintel_path(tmp_path: Path) -> Path:
+    path = tmp_path / "reintel_test.parquet"
+    pd.DataFrame(
+        {"text": ["tin thường", "tin sốc", "tin giả"], "label": [0, 1, 1], "source": ["x"] * 3}
+    ).to_parquet(path)
+    return path
+
+
+def test_reintel_task_reports_two_classes(
+    monkeypatch: pytest.MonkeyPatch, reintel_path: Path, tmp_path: Path
+) -> None:
+    fake = _FakeReintelPipeline({0: "reliable", 1: "unreliable"})
+    monkeypatch.setattr(evaluate, "_load_pipeline", lambda _: fake)
+    out = tmp_path / "reintel.json"
+
+    evaluate.main(
+        ["--task", "reintel", "--model", "fake/x", "--data", str(reintel_path), "--out", str(out)]
+    )
+
+    report = json.loads(out.read_text(encoding="utf-8"))
+    assert report["labels"] == ["reliable", "unreliable"]
+    assert report["confusion_matrix"] == [[1, 0], [1, 1]]
+    assert report["accuracy"] == pytest.approx(2 / 3)
+
+
+def test_reintel_rejects_unknown_labels_and_gemini(
+    monkeypatch: pytest.MonkeyPatch, reintel_path: Path, tmp_path: Path
+) -> None:
+    fake = _FakeReintelPipeline({0: "LABEL_0", 1: "LABEL_1"})
+    monkeypatch.setattr(evaluate, "_load_pipeline", lambda _: fake)
+    frame = evaluate.load_data(reintel_path, task="reintel")
+    with pytest.raises(ValueError, match="LABEL_0"):
+        evaluate.predict_reintel("fake/x", frame)
+    with pytest.raises(SystemExit):
+        evaluate.main(
+            [
+                "--task",
+                "reintel",
+                "--model",
+                "gemini",
+                "--data",
+                str(reintel_path),
+                "--out",
+                str(tmp_path / "x.json"),
+            ]
+        )
