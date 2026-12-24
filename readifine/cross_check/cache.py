@@ -91,8 +91,13 @@ def record_history(
     credibility_score: float | None = None,
     verdicts_count: int = 0,
     cache_dir: Path = DEFAULT_CACHE_DIR,
+    verdict_counts: dict[str, int] | None = None,
 ) -> None:
-    """Lưu bài báo vừa phân tích vào danh sách lịch sử gần đây (tối đa MAX_HISTORY_ITEMS)."""
+    """Lưu bài báo vừa phân tích vào danh sách lịch sử gần đây (tối đa MAX_HISTORY_ITEMS).
+
+    `verdict_counts` là số nhận định theo từng phán định của Luồng 2 (dùng để tô màu lịch sử).
+    Khi lần mở này không chạy Luồng 2 (`None`), kết quả đối chiếu đã lưu trước đó được giữ lại.
+    """
     cache_dir.mkdir(parents=True, exist_ok=True)
     hist_path = cache_dir / "history.json"
     items: list[dict[str, Any]] = []
@@ -103,6 +108,10 @@ def record_history(
             items = []
 
     key = article_cache_key(article)
+    previous = next((it for it in items if it.get("key") == key), {})
+    if verdict_counts is None and not verdicts_count:
+        verdict_counts = previous.get("verdict_counts")
+        verdicts_count = previous.get("verdicts_count", 0)
     items = [it for it in items if it.get("key") != key]
     items.insert(
         0,
@@ -114,6 +123,7 @@ def record_history(
             "timestamp": time.strftime("%Y-%m-%d %H:%M"),
             "credibility_score": credibility_score,
             "verdicts_count": verdicts_count,
+            "verdict_counts": verdict_counts,
             "article": article.model_dump(mode="json"),
         },
     )

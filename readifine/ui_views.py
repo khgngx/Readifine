@@ -5,7 +5,10 @@ from __future__ import annotations
 
 import html
 import math
+import re
 from collections import Counter
+from collections.abc import Callable
+from typing import Any
 from urllib.parse import urlparse
 
 import altair as alt
@@ -17,320 +20,39 @@ from readifine.logic_check.diagnostics import ArticleDiagnostics
 from readifine.logic_check.scorer import _SIGNAL_WEIGHTS
 from readifine.logic_check.text_representation import TextRepresentationReport
 from readifine.schemas import Article, ClaimVerdict, CrossCheckReport, LogicReport, Signal
+from readifine.ui_theme import (
+    APP_CSS,
+    BAD,
+    BAD_TEXT,
+    INDIGO,
+    INK,
+    LILAC,
+    MUTED,
+    NEUTRAL,
+    OK,
+    OK_TEXT,
+    ORCHID,
+    PINK,
+    TRACK,
+    VIOLET,
+    WARN,
+    WARN_TEXT,
+)
 
-WORKBENCH_CSS = """
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap">
-<style>
-html, body, [class*="css"] {
-  font-family: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
-}
-[data-testid="stAppViewContainer"] {
-  background:
-    radial-gradient(ellipse 90% 340px at 50% -80px, rgba(164, 198, 255, 0.42) 0%, rgba(235, 243, 255, 0) 75%),
-    linear-gradient(180deg, #eef4ff 0%, #f8fbff 240px, #ffffff 520px);
-}
-.rf-wb-banner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 14px;
-  padding: 18px 24px;
-  border-radius: 22px;
-  background: linear-gradient(135deg, rgba(255,255,255,0.86) 0%, rgba(236,244,255,0.72) 100%);
-  backdrop-filter: blur(18px) saturate(180%);
-  -webkit-backdrop-filter: blur(18px) saturate(180%);
-  border: 1px solid rgba(206, 224, 255, 0.95);
-  box-shadow: inset 0 1px 1px rgba(255,255,255,0.98), 0 14px 32px -16px rgba(29, 78, 216, 0.16);
-  margin-bottom: 16px;
-}
-.rf-wb-title {
-  font-size: 24px;
-  font-weight: 800;
-  letter-spacing: -0.025em;
-  color: #0b132b;
-  margin: 0 0 3px;
-}
-.rf-wb-sub {
-  font-size: 13.5px;
-  color: #52607a;
-  margin: 0;
-}
-.rf-wb-badges {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.rf-wb-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 11px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.9);
-  border: 1px solid rgba(191, 213, 255, 0.9);
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
-  font-weight: 600;
-  color: #4c1d95;
-}
-/* Article Header Card */
-.rf-art-card {
-  padding: 20px 24px;
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.94);
-  border: 1px solid #e2ecff;
-  box-shadow: 0 12px 28px -18px rgba(15, 23, 42, 0.1);
-  margin: 12px 0 16px;
-}
-.rf-art-kicker {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 8px;
-  font-size: 12px;
-  font-weight: 700;
-  color: #7c3aed;
-}
-.rf-art-headline {
-  font-size: 22px;
-  font-weight: 800;
-  line-height: 1.3;
-  letter-spacing: -0.02em;
-  color: #0b132b;
-  margin: 0 0 8px;
-}
-/* 4 KPI Cards */
-.rf-kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-  margin-bottom: 18px;
-}
-.rf-kpi-card {
-  padding: 16px 18px;
-  border-radius: 18px;
-  background: linear-gradient(145deg, rgba(255,255,255,0.96) 0%, rgba(243,247,255,0.88) 100%);
-  border: 1px solid #ede9fe;
-  box-shadow: inset 0 1px 0 #ffffff, 0 10px 24px -16px rgba(29, 78, 216, 0.16);
-}
-.rf-kpi-label {
-  font-size: 11.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: #64748b;
-  margin-bottom: 6px;
-}
-.rf-kpi-val {
-  font-size: 25px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  color: #0b132b;
-  line-height: 1.15;
-  margin-bottom: 4px;
-}
-.rf-kpi-note {
-  font-size: 12px;
-  font-weight: 600;
-  color: #52607a;
-}
-/* Flow Section Headers */
-.rf-flow-box {
-  padding: 18px 20px;
-  border-radius: 20px;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 12px 30px -18px rgba(15, 23, 42, 0.08);
-  margin-bottom: 14px;
-}
-.rf-flow-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-.rf-flow-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 11px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-}
-/* Signal Progress Cards */
-.rf-sig-card {
-  padding: 13px 15px;
-  border-radius: 14px;
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
-  margin-bottom: 10px;
-}
-.rf-sig-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 7px;
-}
-.rf-sig-name {
-  font-size: 13.5px;
-  font-weight: 800;
-  color: #0f172a;
-}
-.rf-sig-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11.5px;
-  font-weight: 700;
-}
-.rf-sig-track {
-  width: 100%;
-  height: 7px;
-  border-radius: 999px;
-  background: #e2e8f0;
-  overflow: hidden;
-  margin-bottom: 7px;
-}
-.rf-sig-fill {
-  height: 100%;
-  border-radius: 999px;
-}
-.rf-sig-exp {
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: #475569;
-}
-/* Claim Verdict Cards */
-.rf-claim-card {
-  padding: 14px 16px;
-  border-radius: 15px;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-left-width: 5px;
-  box-shadow: 0 6px 18px -12px rgba(15, 23, 42, 0.08);
-  margin-bottom: 11px;
-}
-.rf-claim-supported { border-left-color: #10b981; background: linear-gradient(90deg, rgba(236,253,245,0.55) 0%, #ffffff 35%); }
-.rf-claim-contradicted { border-left-color: #ef4444; background: linear-gradient(90deg, rgba(254,242,242,0.65) 0%, #ffffff 35%); }
-.rf-claim-not_mentioned { border-left-color: #94a3b8; background: linear-gradient(90deg, rgba(241,245,249,0.7) 0%, #ffffff 35%); }
-.rf-claim-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 6px;
-}
-.rf-verdict-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  font-weight: 800;
-}
-.rf-vp-supported { background: #d1fae5; color: #065f46; }
-.rf-vp-contradicted { background: #fee2e2; color: #991b1b; }
-.rf-vp-not_mentioned { background: #e2e8f0; color: #334155; }
-.rf-claim-text {
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.48;
-  color: #0f172a;
-  margin-bottom: 6px;
-}
-.rf-claim-ev {
-  font-size: 12.8px;
-  line-height: 1.52;
-  color: #475569;
-  padding: 8px 11px;
-  border-radius: 10px;
-  background: rgba(248, 250, 252, 0.92);
-  border: 1px solid #eef2f7;
-}
-.rf-src-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 8px;
-}
-.rf-src-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: #f5f3ff;
-  border: 1px solid #ddd6fe;
-  color: #7c3aed !important;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
-  font-weight: 600;
-  text-decoration: none !important;
-}
-.rf-src-chip:hover {
-  background: #dbeafe;
-}
-/* Annotated Semantic Text Box */
-.rf-annot-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-.rf-annot-box {
-  padding: 20px 22px;
-  border-radius: 18px;
-  background: #ffffff;
-  border: 1px solid #ede9fe;
-  box-shadow: inset 0 1px 0 #ffffff, 0 10px 26px -18px rgba(15, 23, 42, 0.1);
-  font-size: 14.8px;
-  line-height: 1.92;
-  color: #1e293b;
-}
-.rf-tok {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
-  padding: 1px 7px;
-  border-radius: 6px;
-  font-weight: 700;
-  margin: 0 1px;
-}
-.rf-tok-tag {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 9.5px;
-  font-weight: 800;
-  opacity: 0.78;
-  letter-spacing: 0.02em;
-}
-.rf-tok-per { background: #eef2ff; color: #3730a3; border: 1px solid #c7d2fe; }
-.rf-tok-org { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
-.rf-tok-loc { background: #f5f3ff; color: #5b21b6; border: 1px solid #ddd6fe; }
-.rf-tok-num { background: #fef3c7; color: #92400e; font-family: 'JetBrains Mono', monospace; font-size: 13px; }
-.rf-tok-attr { background: #f5f3ff; color: #6d28d9; border-bottom: 2px dashed #8b5cf6; border-radius: 4px 4px 0 0; }
-.rf-tok-alert { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
-.rf-tok-more { color: #64748b; font-style: italic; font-size: 13px; }
-@media (max-width: 900px) {
-  .rf-kpi-grid { grid-template-columns: 1fr 1fr; }
-}
-</style>
-"""
+WORKBENCH_CSS = f"<style>{APP_CSS}</style>"
 
 VERDICT_META = {
-    "supported": ("✅ Được xác nhận", "rf-claim-supported", "rf-vp-supported"),
-    "contradicted": ("❌ Mâu thuẫn", "rf-claim-contradicted", "rf-vp-contradicted"),
-    "not_mentioned": ("➖ Chưa đề cập", "rf-claim-not_mentioned", "rf-vp-not_mentioned"),
+    "supported": ("Được xác nhận", "rf-claim-supported"),
+    "contradicted": ("Mâu thuẫn", "rf-claim-contradicted"),
+    "not_mentioned": ("Chưa đề cập", "rf-claim-not_mentioned"),
+}
+
+# Lịch sử: (nhãn, màu vòng, màu chữ, màu nền, màu rãnh). Màu theo kết quả đối chiếu, không theo điểm.
+HISTORY_META = {
+    "ok": ("Tin chuẩn", "#18a37f", "#0b7a58", "#e2f6ee", "#d5efe5"),
+    "warn": ("Thiếu nguồn", "#f0b323", "#8a5a00", "#fff1cc", "#f8e7bd"),
+    "bad": ("Sai lệch số liệu", "#e2465f", "#b8213f", "#fde7eb", "#f8d5db"),
+    "none": ("Chưa đối chiếu", "#a99bcf", "#54468f", "#f1ecfa", "#e2d9f1"),
 }
 
 
@@ -339,14 +61,44 @@ def _compact_html(raw: str) -> str:
     return "\n".join(line.strip() for line in raw.splitlines() if line.strip())
 
 
-def _score_color(score: float | None) -> str:
+def _score_color(score: float | None) -> tuple[str, str]:
+    """Trả (màu thanh, màu chữ) cho điểm 0–1 của một tín hiệu."""
     if score is None:
-        return "#94a3b8"
+        return NEUTRAL, MUTED
     if score >= 0.70:
-        return "#10b981"
+        return OK, OK_TEXT
     if score >= 0.45:
-        return "#f59e0b"
-    return "#ef4444"
+        return WARN, WARN_TEXT
+    return BAD, BAD_TEXT
+
+
+def _sub(text_html: str, two_lines: bool = False) -> None:
+    """Tiêu đề nhỏ phía trên một biểu đồ / bảng.
+
+    `two_lines` giữ chỗ cho hai dòng chữ để hai cột cạnh nhau bắt đầu ngang hàng.
+    """
+    cls = "rf-sub rf-sub-2" if two_lines else "rf-sub"
+    st.markdown(f'<div class="{cls}">{text_html}</div>', unsafe_allow_html=True)
+
+
+def _show_chart(chart: alt.TopLevelMixin) -> None:
+    """Áp cùng kiểu chữ, màu lưới và nền cho mọi biểu đồ Altair rồi hiển thị."""
+    styled = (
+        chart.properties(background="transparent")
+        .configure_view(strokeWidth=0)
+        .configure_axis(
+            labelFontSize=12,
+            titleFontSize=12,
+            titleFontWeight=600,
+            labelColor=MUTED,
+            titleColor=MUTED,
+            gridColor="#ece4f6",
+            domainColor="#ddd0ee",
+            tickColor="#ddd0ee",
+        )
+        .configure_legend(labelFontSize=12.2, labelColor="#334155", symbolStrokeWidth=0, offset=8, padding=0)
+    )
+    st.altair_chart(styled, use_container_width=True)
 
 
 def _domain_label(url: str) -> str:
@@ -356,6 +108,64 @@ def _domain_label(url: str) -> str:
     return host or "nguồn"
 
 
+def history_state(item: dict[str, Any]) -> str:
+    """Xếp một bài trong lịch sử vào `ok` / `warn` / `bad` / `none` theo kết quả Luồng 2.
+
+    - `ok` (xanh): hơn một nửa nhận định được nguồn khác xác nhận.
+    - `bad` (đỏ): số nhận định bị mâu thuẫn nhiều hơn số được xác nhận.
+    - `warn` (vàng): còn lại, tức chưa đủ nguồn để kết luận.
+    - `none`: bài chưa từng chạy đối chiếu.
+    """
+    counts = item.get("verdict_counts") or {}
+    total = sum(counts.values())
+    if not total:
+        return "none"
+    supported = counts.get("supported", 0)
+    if supported * 2 > total:
+        return "ok"
+    if counts.get("contradicted", 0) > supported:
+        return "bad"
+    return "warn"
+
+
+def _md_escape(text: str) -> str:
+    """Vô hiệu ký tự Markdown trong tiêu đề báo khi dùng làm nhãn nút."""
+    return re.sub(r"([\\`*_{}\[\]()#+\-.!$:~<>|])", r"\\\1", " ".join(text.split()))
+
+
+def render_history(
+    items: list[dict[str, Any]], active_key: str | None, on_open: Callable[[dict[str, Any]], None]
+) -> None:
+    """Danh sách bài gần đây: vòng điểm bên trái, nhãn màu theo kết quả đối chiếu."""
+    if not items:
+        st.caption("Chưa có bài báo nào trong lịch sử.")
+        return
+    rules: list[str] = []
+    for idx, item in enumerate(items):
+        state = history_state(item)
+        label, ring, ink, bg, track = HISTORY_META[state]
+        if state == "none" and item.get("verdicts_count"):
+            label = "Cần đối chiếu lại"  # bài lưu từ bản cũ, chưa kèm kết quả từng nhận định
+        score = item.get("credibility_score")
+        pct = round(score * 100) if isinstance(score, int | float) else None
+        rules.append(
+            f".st-key-hist_{idx}{{--ring:{ring};--ring-ink:{ink};--ring-bg:{bg};--ring-track:{track};"
+            f'--pct:{pct or 0};--num:"{pct if pct is not None else "–"}"}}'
+        )
+        if active_key is not None and item.get("key") == active_key:
+            rules.append(
+                f".st-key-hist_{idx} button,.st-key-hist_{idx} button:hover{{background:#f6f0fc;border-color:#c9b3ea}}"
+            )
+        st.button(
+            f"**{_md_escape(item.get('title') or 'Bài báo')}** *{label}*",
+            key=f"hist_{idx}",
+            use_container_width=True,
+            on_click=on_open,
+            args=(item,),
+        )
+    st.html(f"<style>{''.join(rules)}</style>")
+
+
 def render_workbench_header(nli_model: str, ner_model: str, gemini_model: str, has_key: bool) -> None:
     st.markdown(_compact_html(WORKBENCH_CSS), unsafe_allow_html=True)
     nli_short = nli_model.split("/")[-1][:28]
@@ -363,14 +173,15 @@ def render_workbench_header(nli_model: str, ner_model: str, gemini_model: str, h
     gem_txt = gemini_model if has_key else "RSS + HF Offline"
     banner = f"""
     <div class="rf-wb-banner">
+      <svg viewBox="0 0 980 149" preserveAspectRatio="none" aria-hidden="true"><path d="M640 0L789 149H491ZM789 149L938 0H1000V149Z" fill="#fff" fill-opacity="0.06"/><path d="M789 0L864 75L789 149L714 75Z" fill="#fff" fill-opacity="0.07"/><path d="M150 0L299 149H1Z" fill="#fff" fill-opacity="0.04"/></svg>
       <div>
-        <div class="rf-wb-title"><img src="{get_app_icon_data_uri()}" style="width:30px;height:30px;border-radius:8px;vertical-align:middle;margin-right:8px;"/>Readifine Scientific NLP Workbench</div>
+        <div class="rf-wb-title"><img src="{get_app_icon_data_uri()}" alt=""/>Readifine Scientific NLP Workbench</div>
         <p class="rf-wb-sub">Phân tích tín hiệu ngữ nghĩa nội tại (NLI · NER · Stylometry) &amp; xác thực chéo đa nguồn báo chí</p>
-      </div>
-      <div class="rf-wb-badges">
-        <span class="rf-wb-chip">NLI · {html.escape(nli_short)}</span>
-        <span class="rf-wb-chip">NER · {html.escape(ner_short)}</span>
-        <span class="rf-wb-chip">Verify · {html.escape(gem_txt)}</span>
+        <div class="rf-wb-badges">
+          <span class="rf-wb-chip">NLI · {html.escape(nli_short)}</span>
+          <span class="rf-wb-chip">NER · {html.escape(ner_short)}</span>
+          <span class="rf-wb-chip">Verify · {html.escape(gem_txt)}</span>
+        </div>
       </div>
     </div>
     """
@@ -384,16 +195,15 @@ def render_article_and_kpi_strip(
     diagnostics: ArticleDiagnostics,
 ) -> None:
     src = html.escape(article.source or "Nguồn văn bản")
-    pub = f"<span>· 📅 {html.escape(article.published)}</span>" if article.published else ""
+    pub = f"<span>· {html.escape(article.published)}</span>" if article.published else ""
     orig_link = (
-        f'<a href="{html.escape(article.url)}" target="_blank" style="color:#7c3aed;text-decoration:none;">Mở bài gốc ↗</a>'
+        f'<a href="{html.escape(article.url)}" target="_blank" style="text-decoration:none;">· Mở bài gốc ↗</a>'
         if article.url
         else ""
     )
 
     cred = logic_report.credibility_score if logic_report else None
     cred_txt = f"{cred * 100:.0f} / 100" if cred is not None else "N/A"
-    cred_color = _score_color(cred)
     if cred is None:
         cred_tier = "Đang chờ tính toán"
     elif cred >= 0.70:
@@ -409,15 +219,18 @@ def render_article_and_kpi_strip(
         n_tot = len(cross_report.verdicts)
         cross_val = f"{n_sup}/{n_tot} khớp"
         cross_note = (
-            f"⚠️ {n_con} mâu thuẫn · {len(cross_report.sources)} nguồn báo"
+            f"{n_con} mâu thuẫn · {len(cross_report.sources)} nguồn báo"
             if n_con > 0
             else f"0 mâu thuẫn · {len(cross_report.sources)} nguồn báo"
         )
-        cross_color = "#ef4444" if n_con > 0 else ("#10b981" if n_sup > 0 else "#475569")
+        cross_color = BAD_TEXT if n_con > 0 else (OK_TEXT if n_sup > 0 else MUTED)
     else:
         cross_val = "Chưa chạy"
         cross_note = "Cấu hình key hoặc bật HF Verifier"
-        cross_color = "#64748b"
+        cross_color = MUTED
+
+    # Giữ dấu gạch nối dính với chữ đứng trước để không rơi xuống đầu dòng.
+    headline = html.escape(article.title).replace(" - ", "\u00a0- ").replace(" – ", "\u00a0– ")
 
     ent_counts = Counter(e.group for e in diagnostics.entities)
     ent_total = len(diagnostics.entities)
@@ -426,17 +239,17 @@ def render_article_and_kpi_strip(
     block = f"""
     <div class="rf-art-card">
       <div class="rf-art-kicker">
-        <span>📰 {src}</span>
+        <span>{src}</span>
         {pub}
-        <span>· 📝 {st_stats.word_count} từ ({st_stats.sentence_count} câu)</span>
+        <span>· {st_stats.word_count} từ ({st_stats.sentence_count} câu)</span>
         {orig_link}
       </div>
-      <h2 class="rf-art-headline">{html.escape(article.title)}</h2>
+      <h2 class="rf-art-headline">{headline}</h2>
     </div>
     <div class="rf-kpi-grid">
       <div class="rf-kpi-card">
         <div class="rf-kpi-label">Điểm Tín Hiệu Nội Tại</div>
-        <div class="rf-kpi-val" style="color:{cred_color}">{cred_txt}</div>
+        <div class="rf-kpi-val" style="color:{INDIGO}">{cred_txt}</div>
         <div class="rf-kpi-note">{cred_tier}</div>
       </div>
       <div class="rf-kpi-card">
@@ -463,33 +276,32 @@ def render_gauge_and_signals(logic_report: LogicReport) -> None:
     """Hiển thị đồng hồ vòng cung SVG + các thanh tiến độ tín hiệu có trọng số cho Luồng 1."""
     score = logic_report.credibility_score
     pct = 0.0 if score is None else max(0.0, min(1.0, score))
-    color = _score_color(score)
     radius = 46
     circumference = 2 * math.pi * radius
     dash = circumference * pct
     gap = circumference - dash
     disp = f"{pct * 100:.0f}" if score is not None else "--"
+    arc = (
+        f'<circle cx="56" cy="56" r="{radius}" fill="none" stroke="url(#rfGauge)" stroke-width="10" stroke-linecap="round" stroke-dasharray="{dash:.1f} {gap:.1f}" transform="rotate(-90 56 56)"/>'
+        if pct > 0
+        else ""
+    )
 
     cards_html: list[str] = []
     for sig in logic_report.signals:
         sc = sig.score
         w = _SIGNAL_WEIGHTS.get(sig.name, 0.25)
         bar_w = int(round((sc or 0.0) * 100))
-        bar_col = _score_color(sc)
+        bar_col, txt_col = _score_color(sc)
         sc_txt = f"{sc:.2f}" if sc is not None else "N/A"
         cards_html.append(
             f"""
             <div class="rf-sig-card">
               <div class="rf-sig-top">
                 <span class="rf-sig-name">{html.escape(sig.name)}</span>
-                <span class="rf-sig-meta">
-                  <span style="color:#64748b">w={w:.2f}</span>
-                  <span style="color:{bar_col}">{sc_txt}</span>
-                </span>
+                <span class="rf-sig-meta">w={w:.2f} <b style="color:{txt_col}">{sc_txt}</b></span>
               </div>
-              <div class="rf-sig-track">
-                <div class="rf-sig-fill" style="width:{bar_w}%;background:{bar_col}"></div>
-              </div>
+              <div class="rf-sig-track"><div class="rf-sig-fill" style="width:{bar_w}%;background:{bar_col}"></div></div>
               <div class="rf-sig-exp">{html.escape(sig.explanation)}</div>
             </div>
             """
@@ -498,21 +310,18 @@ def render_gauge_and_signals(logic_report: LogicReport) -> None:
     full_html = f"""
     <div class="rf-flow-box">
       <div class="rf-flow-head">
-        <span class="rf-flow-tag" style="background:#f5f3ff;color:#7c3aed;">🧠 LUỒNG 1 · TÍN HIỆU LOGIC NỘI TẠI</span>
-        <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#64748b;">Local HF Pipeline</span>
+        <span class="rf-flow-tag rf-flow-1">LUỒNG 1 · TÍN HIỆU LOGIC NỘI TẠI</span>
+        <span class="rf-flow-note">Local HF Pipeline</span>
       </div>
-      <div style="display:flex;align-items:center;gap:18px;padding:8px 4px 16px;">
-        <svg width="112" height="112" viewBox="0 0 112 112" style="flex-shrink:0;">
-          <circle cx="56" cy="56" r="{radius}" fill="none" stroke="#e2e8f0" stroke-width="10"/>
-          <circle cx="56" cy="56" r="{radius}" fill="none" stroke="{color}" stroke-width="10"
-            stroke-linecap="round" stroke-dasharray="{dash:.1f} {gap:.1f}"
-            transform="rotate(-90 56 56)"/>
-          <text x="56" y="54" text-anchor="middle" fill="#0b132b" font-size="24" font-weight="800">{disp}</text>
-          <text x="56" y="71" text-anchor="middle" fill="#64748b" font-size="10" font-weight="700">/ 100</text>
+      <div class="rf-gauge">
+        <svg width="112" height="112" viewBox="0 0 112 112" role="img" aria-label="{disp} trên 100">
+          <defs><linearGradient id="rfGauge" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#bf73d4"/><stop offset="1" stop-color="{INDIGO}"/></linearGradient></defs>
+          <circle cx="56" cy="56" r="{radius}" fill="none" stroke="#ebe3f6" stroke-width="10"/>
+          {arc}
+          <text x="56" y="60" text-anchor="middle" fill="{INK}" font-size="26" font-weight="800" letter-spacing="-1">{disp}</text>
+          <text x="56" y="76" text-anchor="middle" fill="{MUTED}" font-size="11.6" font-weight="700">/ 100</text>
         </svg>
-        <div style="font-size:13.3px;line-height:1.58;color:#334155;">
-          {html.escape(logic_report.summary)}
-        </div>
+        <div>{html.escape(logic_report.summary)}</div>
       </div>
       {"".join(cards_html)}
     </div>
@@ -528,9 +337,7 @@ def render_verdict_cards(verdicts: list[ClaimVerdict]) -> None:
 
     blocks: list[str] = []
     for idx, v in enumerate(verdicts, start=1):
-        label, card_cls, pill_cls = VERDICT_META.get(
-            v.verdict, (v.verdict, "rf-claim-not_mentioned", "rf-vp-not_mentioned")
-        )
+        label, card_cls = VERDICT_META.get(v.verdict, (v.verdict, "rf-claim-not_mentioned"))
         chips = "".join(
             f'<a class="rf-src-chip" href="{html.escape(u)}" target="_blank">{html.escape(_domain_label(u))} ↗</a>'
             for u in v.source_urls
@@ -540,8 +347,8 @@ def render_verdict_cards(verdicts: list[ClaimVerdict]) -> None:
             f"""
             <div class="rf-claim-card {card_cls}">
               <div class="rf-claim-head">
-                <span style="font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;color:#64748b;">CLAIM #{idx:02d}</span>
-                <span class="rf-verdict-pill {pill_cls}">{label}</span>
+                <span class="rf-claim-no">CLAIM #{idx:02d}</span>
+                <span class="rf-verdict-pill">{label}</span>
               </div>
               <div class="rf-claim-text">{html.escape(v.claim)}</div>
               <div class="rf-claim-ev"><strong>Bằng chứng:</strong> {html.escape(v.evidence)}</div>
@@ -559,7 +366,7 @@ def render_radar_svg(signals: list[Signal]) -> None:
         st.caption("Cần ít nhất 3 tín hiệu hợp lệ để dựng biểu đồ Radar.")
         return
 
-    cx, cy, max_r = 225.0, 152.0, 86.0
+    cx, cy, max_r = 225.0, 150.0, 92.0
     n = len(valid)
     short_names = {
         "Nhất quán tiêu đề ↔ nội dung": "NLI Tiêu đề",
@@ -570,14 +377,14 @@ def render_radar_svg(signals: list[Signal]) -> None:
     }
 
     rings_svg: list[str] = []
-    for level in (0.25, 0.50, 0.75, 1.00):
+    for level in (1.00, 0.75, 0.50, 0.25):
         r = max_r * level
         pts = []
         for i in range(n):
             ang = -math.pi / 2 + (2 * math.pi * i / n)
             pts.append(f"{cx + r * math.cos(ang):.1f},{cy + r * math.sin(ang):.1f}")
         rings_svg.append(
-            f'<polygon points="{" ".join(pts)}" fill="none" stroke="#ede9fe" stroke-width="1"/>'
+            f'<polygon points="{" ".join(pts)}" fill="{'#faf6fe' if level == 1.00 else 'none'}" stroke="#ddd0ee" stroke-width="1"/>'
         )
 
     spokes_svg: list[str] = []
@@ -590,7 +397,7 @@ def render_radar_svg(signals: list[Signal]) -> None:
         x_end = cx + max_r * math.cos(ang)
         y_end = cy + max_r * math.sin(ang)
         spokes_svg.append(
-            f'<line x1="{cx}" y1="{cy}" x2="{x_end:.1f}" y2="{y_end:.1f}" stroke="#cbd5e1" stroke-dasharray="3 3" stroke-width="1"/>'
+            f'<line x1="{cx}" y1="{cy}" x2="{x_end:.1f}" y2="{y_end:.1f}" stroke="#ddd0ee" stroke-width="1"/>'
         )
 
         sc = float(sig.score or 0.0)
@@ -598,29 +405,36 @@ def render_radar_svg(signals: list[Signal]) -> None:
         ry = cy + (max_r * sc) * math.sin(ang)
         data_pts.append(f"{rx:.1f},{ry:.1f}")
         dots_svg.append(
-            f'<circle cx="{rx:.1f}" cy="{ry:.1f}" r="4.5" fill="#7c3aed" stroke="#ffffff" stroke-width="2"/>'
+            f'<circle cx="{rx:.1f}" cy="{ry:.1f}" r="5.5" fill="{PINK}" stroke="#ffffff" stroke-width="2"/>'
         )
 
-        lx = cx + (max_r + 28) * math.cos(ang)
-        ly = cy + (max_r + 22) * math.sin(ang)
+        lx = cx + (max_r + 12) * math.cos(ang)
+        ly = cy + (max_r + 18) * math.sin(ang) + 5
         anchor = "middle"
         if math.cos(ang) > 0.25:
             anchor = "start"
         elif math.cos(ang) < -0.25:
             anchor = "end"
         lbl = html.escape(short_names.get(sig.name, sig.name[:16]))
+        # Nhãn hai dòng (tên / điểm) để chữ không bị thu nhỏ khi cột hẹp.
+        if anchor != "middle":
+            ly -= 9
+        elif math.sin(ang) < 0:
+            ly -= 15
         labels_svg.append(
-            f'<text x="{lx:.1f}" y="{ly:.1f}" text-anchor="{anchor}" fill="#0f172a" font-size="11.5" font-weight="700">{lbl} ({sc:.2f})</text>'
+            f'<text text-anchor="{anchor}" font-size="12.6" font-weight="700" fill="{INK}">'
+            f'<tspan x="{lx:.1f}" y="{ly:.1f}">{lbl}</tspan>'
+            f'<tspan x="{lx:.1f}" dy="16" font-weight="800" fill="{VIOLET}">{sc:.2f}</tspan></text>'
         )
 
     svg = f"""
-    <div style="background:#ffffff;border:1px solid #e2ecff;border-radius:18px;padding:16px;text-align:center;">
-      <div style="font-size:14px;font-weight:800;color:#0b132b;margin-bottom:4px;">Biểu đồ Radar Đa Chiều Tín Hiệu Tin Cậy</div>
-      <div style="font-size:11.5px;color:#64748b;margin-bottom:6px;">Diện tích càng rộng &amp; cân đối → bài báo càng hội tụ đủ chuẩn mực trình bày</div>
-      <svg viewBox="0 0 450 305" width="100%" height="285">
+    <div class="rf-panel">
+      <div class="rf-sub">Biểu đồ Radar Đa Chiều Tín Hiệu Tin Cậy</div>
+      <div class="rf-cap">Diện tích càng rộng &amp; cân đối → bài báo càng hội tụ đủ chuẩn mực trình bày</div>
+      <svg viewBox="35 8 380 284" role="img" aria-label="Biểu đồ radar điểm từng tín hiệu">
         {"".join(rings_svg)}
         {"".join(spokes_svg)}
-        <polygon points="{" ".join(data_pts)}" fill="rgba(124, 58, 237, 0.18)" stroke="#7c3aed" stroke-width="2.4"/>
+        <polygon points="{" ".join(data_pts)}" fill="{ORCHID}" fill-opacity="0.26" stroke="{VIOLET}" stroke-width="2.6" stroke-linejoin="round"/>
         {"".join(dots_svg)}
         {"".join(labels_svg)}
       </svg>
@@ -631,7 +445,7 @@ def render_radar_svg(signals: list[Signal]) -> None:
 
 def render_weighted_contribution_chart(signals: list[Signal]) -> None:
     """Biểu đồ Altair so sánh mức đóng góp trọng số đạt được so với trần tối đa của từng tiêu chí."""
-    st.markdown("**Đóng góp trọng số của từng tiêu chí vào Điểm Tín Hiệu Tin Cậy**")
+    _sub("Đóng góp trọng số của từng tiêu chí vào Điểm Tín Hiệu Tin Cậy")
     rows = []
     for s in signals:
         w = _SIGNAL_WEIGHTS.get(s.name, 0.25)
@@ -649,24 +463,23 @@ def render_weighted_contribution_chart(signals: list[Signal]) -> None:
     base = alt.Chart(df).encode(
         y=alt.Y("Tiêu chí:N", sort="-x", title=None, axis=alt.Axis(labelLimit=230))
     )
-    bg = base.mark_bar(color="#e2e8f0", cornerRadiusEnd=6, height=22).encode(
+    bg = base.mark_bar(color=TRACK, cornerRadiusEnd=7, height=24).encode(
         x=alt.X("Trọng số tối đa:Q", title="Điểm đóng góp có trọng số (thang 100)")
     )
-    fg = base.mark_bar(color="#2563eb", cornerRadiusEnd=6, height=22).encode(
+    fg = base.mark_bar(color=VIOLET, cornerRadiusEnd=7, height=24).encode(
         x="Điểm đóng góp:Q",
         tooltip=["Tiêu chí", "Điểm gốc (0-1)", "Điểm đóng góp", "Trọng số tối đa", "Giải thích"],
     )
     chart = (
         (bg + fg)
         .properties(height=alt.Step(46), padding={"top": 10, "bottom": 16, "left": 8, "right": 16})
-        .configure_view(strokeWidth=0)
     )
-    st.altair_chart(chart, use_container_width=True)
+    _show_chart(chart)
 
 
 def render_paragraph_nli_chart(diagnostics: ArticleDiagnostics) -> None:
     """Biểu đồ xác suất NLI 3 lớp (`Entailment / Neutral / Contradiction`) theo từng đoạn văn."""
-    st.markdown("**Giải phẫu Suy luận Ngôn ngữ Tự nhiên (NLI): Đoạn văn nào trong bài chứng minh Tiêu đề?**")
+    _sub("Giải phẫu Suy luận Ngôn ngữ Tự nhiên (NLI): Đoạn văn nào trong bài chứng minh Tiêu đề?")
     if not diagnostics.paragraphs_nli:
         st.info("Không đủ đoạn văn để vẽ biểu đồ phân rã NLI theo đoạn.")
         return
@@ -697,7 +510,7 @@ def render_paragraph_nli_chart(diagnostics: ArticleDiagnostics) -> None:
             "Neutral (Trung lập)",
             "Contradiction (Mâu thuẫn)",
         ],
-        range=["#10b981", "#94a3b8", "#ef4444"],
+        range=[OK, NEUTRAL, BAD],
     )
     chart = (
         alt.Chart(df)
@@ -718,9 +531,8 @@ def render_paragraph_nli_chart(diagnostics: ArticleDiagnostics) -> None:
             tooltip=["Đoạn", "Quan hệ ngữ nghĩa", alt.Tooltip("Xác suất:Q", format=".1%"), "Số từ", "Trích đoạn"],
         )
         .properties(height=alt.Step(44), padding={"top": 8, "bottom": 18, "left": 8, "right": 18})
-        .configure_view(strokeWidth=0)
     )
-    st.altair_chart(chart, use_container_width=True)
+    _show_chart(chart)
 
 
 def render_cross_check_charts(cross_report: CrossCheckReport | None) -> None:
@@ -731,7 +543,7 @@ def render_cross_check_charts(cross_report: CrossCheckReport | None) -> None:
 
     c1, c2 = st.columns([1, 1.4], gap="large")
     with c1:
-        st.markdown("**Tỷ lệ Phán định Nhận định (Luồng 2)**")
+        _sub("Tỷ lệ Phán định Nhận định (Luồng 2)")
         label_map = {
             "supported": "Được xác nhận",
             "contradicted": "Mâu thuẫn",
@@ -743,26 +555,33 @@ def render_cross_check_charts(cross_report: CrossCheckReport | None) -> None:
         )
         donut = (
             alt.Chart(df_v)
-            .mark_arc(innerRadius=50, outerRadius=86)
+            .mark_arc(innerRadius=52, outerRadius=86, cornerRadius=3)
             .encode(
                 theta=alt.Theta("Số nhận định:Q"),
                 color=alt.Color(
                     "Phán định:N",
                     scale=alt.Scale(
                         domain=["Được xác nhận", "Mâu thuẫn", "Chưa đề cập"],
-                        range=["#10b981", "#ef4444", "#94a3b8"],
+                        range=[OK, BAD, NEUTRAL],
                     ),
                     legend=alt.Legend(orient="bottom", title=None, columns=2, labelLimit=180),
                 ),
                 tooltip=["Phán định", "Số nhận định"],
             )
-            .properties(height=240, padding={"top": 12, "bottom": 12, "left": 12, "right": 12})
-            .configure_view(strokeWidth=0)
         )
-        st.altair_chart(donut, use_container_width=True)
+        total = (
+            alt.Chart(pd.DataFrame([{"n": len(cross_report.verdicts)}]))
+            .mark_text(fontSize=26, fontWeight=800, color=INK)
+            .encode(text="n:Q")
+        )
+        _show_chart(
+            (donut + total).properties(
+                height=240, padding={"top": 12, "bottom": 12, "left": 12, "right": 12}
+            )
+        )
 
     with c2:
-        st.markdown("**Ma trận Đối chiếu Nhận định × Cơ quan Báo chí**")
+        _sub("Ma trận Đối chiếu Nhận định × Cơ quan Báo chí")
         all_domains = list(
             dict.fromkeys(
                 _domain_label(s.url)
@@ -780,7 +599,10 @@ def render_cross_check_charts(cross_report: CrossCheckReport | None) -> None:
             )
 
         if not all_domains:
-            st.caption("Các nhận định hiện chưa gắn URL nguồn riêng lẻ để dựng ma trận chéo.")
+            st.markdown(
+                '<div class="rf-empty">Các nhận định hiện chưa gắn URL nguồn riêng lẻ để dựng ma trận chéo.</div>',
+                unsafe_allow_html=True,
+            )
             return
 
         matrix_rows = []
@@ -820,16 +642,15 @@ def render_cross_check_charts(cross_report: CrossCheckReport | None) -> None:
                     "Trạng thái:N",
                     scale=alt.Scale(
                         domain=["Xác nhận", "Mâu thuẫn", "Liên quan", "Chưa trích"],
-                        range=["#10b981", "#ef4444", "#3b82f6", "#f1f5f9"],
+                        range=[OK, BAD, ORCHID, "#f1ebf9"],
                     ),
                     legend=alt.Legend(orient="top", title=None, labelLimit=160),
                 ),
                 tooltip=["Nhận định", "Nguồn báo", "Trạng thái", "Nội dung nhận định", "Bằng chứng"],
             )
             .properties(height=alt.Step(36), padding={"top": 8, "bottom": 16, "left": 8, "right": 16})
-            .configure_view(strokeWidth=0)
         )
-        st.altair_chart(heat, use_container_width=True)
+        _show_chart(heat)
 
 
 def render_semantic_anatomy_tab(
@@ -860,7 +681,7 @@ def render_semantic_anatomy_tab(
     col_e, col_s = st.columns([1.15, 1], gap="large")
 
     with col_e:
-        st.subheader("🏷️ Phân bố Thực thể Định danh (ELECTRA NER)")
+        st.subheader("Phân bố Thực thể Định danh (ELECTRA NER)")
         if not diagnostics.entities:
             st.caption("Không phát hiện thực thể PER / ORG / LOC nào trong đoạn văn bản đầu.")
         else:
@@ -890,19 +711,18 @@ def render_semantic_anatomy_tab(
                         "Loại:N",
                         scale=alt.Scale(
                             domain=["PER", "ORG", "LOC"],
-                            range=["#7c3aed", "#059669", "#0284c7"],
+                            range=[VIOLET, OK, PINK],
                         ),
                         legend=alt.Legend(orient="top", title=None),
                     ),
                     tooltip=["Thực thể", "Loại", "Tần suất", "Độ tự tin TB"],
                 )
                 .properties(height=alt.Step(30), padding={"top": 8, "bottom": 16, "left": 8, "right": 16})
-                .configure_view(strokeWidth=0)
             )
-            st.altair_chart(bar, use_container_width=True)
+            _show_chart(bar)
 
     with col_s:
-        st.subheader("📐 Chỉ số Stylometry & Cấu hình Kỹ thuật NLP")
+        st.subheader("Chỉ số Stylometry & Cấu hình Kỹ thuật NLP")
         st_m = diagnostics.stylometry
         spec_items = [
             ("Cấu trúc văn bản", f"{st_m.word_count} từ · {st_m.sentence_count} câu · {st_m.paragraph_count} đoạn"),
@@ -915,18 +735,9 @@ def render_semantic_anatomy_tab(
             ("Từ khóa giật tít", ", ".join(st_m.sensational_hits) if st_m.sensational_hits else "Không có (0)"),
         ]
         cells_html = "".join(
-            f'<div style="padding:10px 12px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;">'
-            f'<div style="font-size:11px;font-weight:700;color:#64748b;margin-bottom:3px;">{html.escape(k)}</div>'
-            f'<div style="font-size:13.5px;font-weight:800;color:#0f172a;word-break:break-word;">{html.escape(val)}</div>'
-            f"</div>"
-            for k, val in spec_items
+            f"<div><span>{html.escape(k)}</span><b>{html.escape(val)}</b></div>" for k, val in spec_items
         )
-        st.markdown(
-            _compact_html(
-                f'<div style="display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:14px;">{cells_html}</div>'
-            ),
-            unsafe_allow_html=True,
-        )
+        st.markdown(f'<div class="rf-spec">{cells_html}</div>', unsafe_allow_html=True)
 
         st.latex(r"S_{\text{cred}} = \frac{\sum_{i=1}^{K} w_i \cdot s_i}{\sum_{i=1}^{K} w_i}, \quad s_i \in [0, 1]")
         st.caption(
@@ -942,21 +753,19 @@ def render_course_representation_tab(rep: TextRepresentationReport) -> None:
     sw_sample = ", ".join(pre.sample_removed_stopwords) if pre.sample_removed_stopwords else "không có"
 
     pipeline_html = f"""
-    <div style="padding:18px 22px;border-radius:18px;background:linear-gradient(135deg,#f5f3ff 0%,#ffffff 100%);border:1px solid #ddd6fe;margin-bottom:16px;">
-      <div style="font-size:15px;font-weight:800;color:#4c1d95;margin-bottom:6px;">
-        🎓 Đối chiếu Quy trình NLP 6 Bước &amp; Biểu diễn Văn bản trực tiếp trên Bài báo đang kiểm
-      </div>
-      <div style="font-size:13px;line-height:1.6;color:#334155;margin-bottom:10px;">
+    <div class="rf-pipe-intro">
+      <b>Đối chiếu Quy trình NLP 6 Bước &amp; Biểu diễn Văn bản trực tiếp trên Bài báo đang kiểm</b>
+      <div>
         Readifine kết hợp <strong>Classical NLP / Feature Engineering</strong> (BoW, N-Grams, TF-IDF, Luật miền tiếng Việt — <em>tính giải thích cao</em>) với <strong>Deep Learning Contextual Representations</strong> (mDeBERTa-v3, ELECTRA, bge-m3 — <em>nắm bắt ngữ cảnh, trật tự từ &amp; phủ định</em>).
       </div>
-      <div style="display:flex;flex-wrap:wrap;gap:6px;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;">
-        <span style="padding:4px 10px;border-radius:999px;background:#ffffff;border:1px solid #c4b5fd;color:#7c3aed;">1. Raw Text (Trafilatura)</span>
-        <span style="padding:4px 10px;border-radius:999px;background:#ffffff;border:1px solid #c4b5fd;color:#7c3aed;">2. Cleaning &amp; Stopwords</span>
-        <span style="padding:4px 10px;border-radius:999px;background:#ffffff;border:1px solid #c4b5fd;color:#7c3aed;">3. Tokenization (Word / Subword)</span>
-        <span style="padding:4px 10px;border-radius:999px;background:#ffffff;border:1px solid #c4b5fd;color:#7c3aed;">4. VSM (TF-IDF + Dense Embedding)</span>
-        <span style="padding:4px 10px;border-radius:999px;background:#ffffff;border:1px solid #c4b5fd;color:#7c3aed;">5. Hybrid Modeling (NLI + NER)</span>
-        <span style="padding:4px 10px;border-radius:999px;background:#ffffff;border:1px solid #c4b5fd;color:#7c3aed;">6. Evaluation (Macro-F1)</span>
-      </div>
+      <ul>
+        <li>1. Raw Text (Trafilatura)</li>
+        <li>2. Cleaning &amp; Stopwords</li>
+        <li>3. Tokenization (Word / Subword)</li>
+        <li>4. VSM (TF-IDF + Dense Embedding)</li>
+        <li>5. Hybrid Modeling (NLI + NER)</li>
+        <li>6. Evaluation (Macro-F1)</li>
+      </ul>
     </div>
 
     <div class="rf-kpi-grid">
@@ -972,12 +781,12 @@ def render_course_representation_tab(rep: TextRepresentationReport) -> None:
       </div>
       <div class="rf-kpi-card">
         <div class="rf-kpi-label">3. Độ thưa Vector (Sparsity)</div>
-        <div class="rf-kpi-val" style="color:#d97706">{pre.bow_sparsity_pct:.1f}%</div>
+        <div class="rf-kpi-val" style="color:{WARN_TEXT}">{pre.bow_sparsity_pct:.1f}%</div>
         <div class="rf-kpi-note">Tỷ lệ phần tử bằng 0 trong BoW (so với 0% ở Dense Embedding)</div>
       </div>
       <div class="rf-kpi-card">
         <div class="rf-kpi-label">4. Bag of N-Grams (1..3)</div>
-        <div class="rf-kpi-val" style="color:#7c3aed">{pre.ngram_vocab_size} chiều</div>
+        <div class="rf-kpi-val" style="color:{INDIGO}">{pre.ngram_vocab_size} chiều</div>
         <div class="rf-kpi-note">Unigram + Bigram + Trigram giữ trật tự cụm từ cục bộ</div>
       </div>
     </div>
@@ -985,7 +794,7 @@ def render_course_representation_tab(rep: TextRepresentationReport) -> None:
     st.markdown(_compact_html(pipeline_html), unsafe_allow_html=True)
 
     st.info(
-        "💡 **Nguyên lý Stop Word Removal trong hệ thống (bám sát lý thuyết Tiền xử lý):** "
+        "**Nguyên lý Stop Word Removal trong hệ thống (bám sát lý thuyết Tiền xử lý):** "
         "Ở nhánh **BoW / TF-IDF & truy xuất từ khóa**, hệ thống **loại bỏ từ dừng** (*của, và, các, tại...*) để giảm nhiễu chiều vector. "
         "Ngược lại, ở nhánh **Deep Learning (`mDeBERTa-v3` NLI & `ELECTRA` NER)**, hệ thống **giữ nguyên 100% từ dừng** vì trật tự từ và hư từ "
         "(*\"không có ai bị thương\"* khác hoàn toàn *\"có ai bị thương\"*) quyết định trực tiếp nhãn suy luận `Entailment / Contradiction`."
@@ -993,7 +802,7 @@ def render_course_representation_tab(rep: TextRepresentationReport) -> None:
 
     st.divider()
     # Phần B: TF-IDF & Bag of N-Grams
-    st.subheader("📌 1. Trích xuất Đặc trưng & Từ khóa bằng BoW, N-Grams & TF-IDF")
+    st.subheader("1. Trích xuất Đặc trưng & Từ khóa bằng BoW, N-Grams & TF-IDF")
     st.latex(
         r"\text{TF}(t, d) = \frac{\text{count}(t, d)}{|d|}, \qquad "
         r"\text{IDF}(t) = \ln\!\left(\frac{N}{\text{df}(t)}\right) + 1, \qquad "
@@ -1002,7 +811,7 @@ def render_course_representation_tab(rep: TextRepresentationReport) -> None:
 
     col_tf_chart, col_tf_tbl = st.columns([1.2, 1], gap="large")
     with col_tf_chart:
-        st.markdown("**Top 12 Đặc trưng Từ / Cụm N-Gram có Trọng số TF-IDF cao nhất**")
+        _sub("Top 12 Đặc trưng Từ / Cụm N-Gram có Trọng số TF-IDF cao nhất", two_lines=True)
         if rep.top_terms:
             df_tf = pd.DataFrame(
                 [
@@ -1026,21 +835,20 @@ def render_course_representation_tab(rep: TextRepresentationReport) -> None:
                         "Loại N-Gram:N",
                         scale=alt.Scale(
                             domain=["Unigram (n=1)", "Bigram (n=2)"],
-                            range=["#2563eb", "#059669"],
+                            range=[VIOLET, LILAC],
                         ),
                         legend=alt.Legend(orient="top", title=None),
                     ),
                     tooltip=["Đặc trưng", "Loại N-Gram", "TF-IDF", "Tần suất BoW", "IDF"],
                 )
                 .properties(height=alt.Step(28), padding={"top": 8, "bottom": 16, "left": 8, "right": 16})
-                .configure_view(strokeWidth=0)
             )
-            st.altair_chart(tf_bar, use_container_width=True)
+            _show_chart(tf_bar)
         else:
             st.caption("Không đủ từ vựng để tính TF-IDF.")
 
     with col_tf_tbl:
-        st.markdown("**Bảng định lượng Vector hóa (`CountVectorizer` & `TfidfVectorizer`)**")
+        _sub("Bảng định lượng Vector hóa (<code>CountVectorizer</code> &amp; <code>TfidfVectorizer</code>)", two_lines=True)
         if rep.top_terms:
             tbl_df = pd.DataFrame(
                 [
@@ -1059,7 +867,7 @@ def render_course_representation_tab(rep: TextRepresentationReport) -> None:
 
     st.divider()
     # Phần C: Vector Space Model Cosine Similarity vs Deep Learning NLI
-    st.subheader("📐 2. Mô hình Không gian Vector (VSM) & Cosine Similarity vs. Deep Learning NLI")
+    st.subheader("2. Mô hình Không gian Vector (VSM) & Cosine Similarity vs. Deep Learning NLI")
     st.latex(
         r"\text{similarity} = \cos(\theta) = \frac{\mathbf{A} \cdot \mathbf{B}}{\|\mathbf{A}\|_2 \, \|\mathbf{B}\|_2} "
         r"= \frac{\sum_{i=1}^{|V|} A_i B_i}{\sqrt{\sum_{i=1}^{|V|} A_i^2} \, \sqrt{\sum_{i=1}^{|V|} B_i^2}}"
@@ -1088,12 +896,16 @@ def render_course_representation_tab(rep: TextRepresentationReport) -> None:
                     }
                 )
         df_cmp = pd.DataFrame(cmp_rows)
-        cmp_chart = (
-            alt.Chart(df_cmp)
-            .mark_bar(cornerRadiusEnd=4)
+        base_cmp = alt.Chart(df_cmp)
+        # Tự đặt khoảng cách giữa các cột để số phía trên nằm đúng tâm cột.
+        offset = alt.XOffset(
+            "Phương pháp biểu diễn:N", scale=alt.Scale(paddingInner=0.15, paddingOuter=0)
+        )
+        cmp_bars = (
+            base_cmp.mark_bar(cornerRadiusEnd=7, width={"band": 1})
             .encode(
                 x=alt.X("Đoạn:N", sort=ordered_p, title=None, axis=alt.Axis(labelAngle=0)),
-                xOffset="Phương pháp biểu diễn:N",
+                xOffset=offset,
                 y=alt.Y(
                     "Điểm tương đồng / Suy luận:Q",
                     scale=alt.Scale(domain=[0, 1]),
@@ -1107,39 +919,51 @@ def render_course_representation_tab(rep: TextRepresentationReport) -> None:
                             "2. VSM: Bag-of-N-Grams (1..3) Cosine",
                             "3. Deep Learning: mDeBERTa-v3 NLI Entailment",
                         ],
-                        range=["#60a5fa", "#818cf8", "#10b981"],
+                        range=[VIOLET, LILAC, OK],
                     ),
                     legend=alt.Legend(orient="top", title=None, labelLimit=280),
                 ),
                 tooltip=["Đoạn", "Phương pháp biểu diễn", alt.Tooltip("Điểm tương đồng / Suy luận:Q", format=".3f"), "Trích đoạn"],
             )
-            .properties(height=270, padding={"top": 10, "bottom": 16, "left": 8, "right": 16})
-            .configure_view(strokeWidth=0)
         )
-        st.altair_chart(cmp_chart, use_container_width=True)
+        cmp_vals = base_cmp.mark_text(dy=-8, fontSize=12.2, fontWeight=800, color=INK).encode(
+            x=alt.X("Đoạn:N", sort=ordered_p, title=None),
+            xOffset=offset,
+            y=alt.Y("Điểm tương đồng / Suy luận:Q", scale=alt.Scale(domain=[0, 1])),
+            text=alt.Text("Điểm tương đồng / Suy luận:Q", format=".2f"),
+        )
+        cmp_chart = (cmp_bars + cmp_vals).properties(
+            height=270, padding={"top": 10, "bottom": 16, "left": 8, "right": 16}
+        )
+        _show_chart(cmp_chart)
 
     st.divider()
     # Phần D: Giảm chiều trực quan hóa không gian vector 2D (t-SNE / PCA)
-    st.subheader(f"🌌 3. Trực quan hóa Không gian Vector 2 Chiều ({rep.projection_method})")
+    st.subheader(f"3. Trực quan hóa Không gian Vector 2 Chiều ({rep.projection_method})")
     st.caption(
         "Chiếu các vector biểu diễn của **Tiêu đề**, **Các đoạn văn trong bài**, **Nhận định (Claims)** và **Bằng chứng nguồn ngoài** "
         "xuống mặt phẳng 2D (tương tự cơ chế *Embedding Projector / t-SNE* trong bài giảng) để quan sát sự phân cụm ngữ nghĩa."
     )
     if len(rep.points_2d) >= 2:
         df_2d = pd.DataFrame([p.model_dump() for p in rep.points_2d])
-        cat_scale = alt.Scale(
-            domain=[
-                "Tiêu đề bài báo",
-                "Đoạn văn thân bài",
-                "Nhận định (Claim)",
-                "Bằng chứng nguồn ngoài",
-            ],
-            range=["#dc2626", "#2563eb", "#7c3aed", "#059669"],
-        )
+        df_2d["rank"] = (df_2d["category"] == "Nhận định (Claim)").astype(int)
+        df_2d = df_2d.sort_values("rank", kind="stable")
+        categories = [
+            "Tiêu đề bài báo",
+            "Đoạn văn thân bài",
+            "Nhận định (Claim)",
+            "Bằng chứng nguồn ngoài",
+        ]
+        cat_scale = alt.Scale(domain=categories, range=[BAD, INDIGO, "#b35fd0", OK])
         pts = (
             alt.Chart(df_2d)
-            .mark_circle(size=150, opacity=0.88, stroke="#ffffff", strokeWidth=2)
+            .mark_circle(opacity=1, stroke="#ffffff", strokeWidth=2)
             .encode(
+                # Claim thường trùng vị trí với đoạn văn chứa nó: vẽ nhỏ hơn, nhãn đặt bên dưới.
+                size=alt.condition(
+                    "datum.category === 'Nhận định (Claim)'", alt.value(90), alt.value(230)
+                ),
+                order=alt.Order("rank:Q"),
                 x=alt.X("x:Q", scale=alt.Scale(padding=28), title="Chiều giảm chiều thứ 1 (Dim 1)"),
                 y=alt.Y("y:Q", scale=alt.Scale(padding=28), title="Chiều giảm chiều thứ 2 (Dim 2)"),
                 color=alt.Color(
@@ -1155,27 +979,31 @@ def render_course_representation_tab(rep: TextRepresentationReport) -> None:
                 ],
             )
         )
-        txt_labels = (
-            alt.Chart(df_2d)
-            .mark_text(dy=-13, fontSize=11, fontWeight="bold")
-            .encode(
-                x="x:Q",
-                y="y:Q",
-                text="label:N",
-                color=alt.Color("category:N", scale=cat_scale, legend=None),
-            )
+        txt_base = alt.Chart(df_2d).encode(
+            x="x:Q",
+            y="y:Q",
+            text="label:N",
+            color=alt.Color(
+                "category:N",
+                scale=alt.Scale(domain=categories, range=[BAD_TEXT, INDIGO, "#8a2fa8", OK_TEXT]),
+                legend=None,
+            ),
+        )
+        txt_labels = txt_base.transform_filter("datum.rank === 0").mark_text(
+            dy=-16, fontSize=12, fontWeight=800
+        ) + txt_base.transform_filter("datum.rank === 1").mark_text(
+            dy=18, fontSize=12, fontWeight=800
         )
         scatter = (
             (pts + txt_labels)
             .properties(height=330, padding={"top": 12, "bottom": 16, "left": 12, "right": 16})
             .interactive()
-            .configure_view(strokeWidth=0)
         )
-        st.altair_chart(scatter, use_container_width=True)
+        _show_chart(scatter)
 
     st.divider()
     # Phần E: Bảng ánh xạ toàn bộ học phần NLP -> Readifine (bảng HTML tự xuống dòng, không cuộn ngang)
-    st.subheader("🗺️ 4. Bảng Ánh xạ Nội dung Học phần NLP ↔ Kiến trúc Thực tế của Readifine")
+    st.subheader("4. Bảng Ánh xạ Nội dung Học phần NLP ↔ Kiến trúc Thực tế của Readifine")
     syllabus_rows = [
         (
             "1. Quy trình NLP 6 bước & Feature Engineering",
@@ -1214,21 +1042,17 @@ def render_course_representation_tab(rep: TextRepresentationReport) -> None:
         ),
     ]
     tr_html = "".join(
-        f"<tr style='border-bottom:1px solid #e2e8f0;'>"
-        f"<td style='padding:11px 14px;font-weight:800;color:#4c1d95;width:25%;vertical-align:top;'>{html.escape(c1)}</td>"
-        f"<td style='padding:11px 14px;font-weight:600;color:#0f172a;width:27%;vertical-align:top;'>{html.escape(c2)}</td>"
-        f"<td style='padding:11px 14px;color:#334155;line-height:1.55;vertical-align:top;'>{html.escape(c3)}</td>"
-        f"</tr>"
+        f"<tr><td>{html.escape(c1)}</td><td>{html.escape(c2)}</td><td>{html.escape(c3)}</td></tr>"
         for c1, c2, c3 in syllabus_rows
     )
     table_html = f"""
-    <div style="border:1px solid #ede9fe;border-radius:16px;overflow:hidden;background:#ffffff;">
-      <table style="width:100%;border-collapse:collapse;font-size:13px;text-align:left;">
+    <div class="rf-map">
+      <table>
         <thead>
-          <tr style="background:#f5f3ff;border-bottom:1px solid #ddd6fe;color:#4c1d95;font-size:12px;text-transform:uppercase;letter-spacing:0.03em;">
-            <th style="padding:11px 14px;">Chuyên đề Giáo trình NLP</th>
-            <th style="padding:11px 14px;">Lý thuyết / Thuật toán</th>
-            <th style="padding:11px 14px;">Hiện thực hóa cụ thể trong Readifine</th>
+          <tr>
+            <th>Chuyên đề Giáo trình NLP</th>
+            <th>Lý thuyết / Thuật toán</th>
+            <th>Hiện thực hóa cụ thể trong Readifine</th>
           </tr>
         </thead>
         <tbody>{tr_html}</tbody>

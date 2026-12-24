@@ -21,7 +21,7 @@ class DemoPreset:
 DEMO_PRESETS: tuple[DemoPreset, ...] = (
     DemoPreset(
         key="verified_news",
-        button_label="✅ Mẫu 1: Tin thời sự chuẩn xác",
+        button_label="Mẫu 1: Tin thời sự chuẩn xác",
         badge="Kịch bản khớp đa nguồn (Dân Trí, SGGP, Znews...)",
         article=Article(
             url=None,
@@ -53,7 +53,7 @@ DEMO_PRESETS: tuple[DemoPreset, ...] = (
     ),
     DemoPreset(
         key="distorted_figures",
-        button_label="❌ Mẫu 2: Tin sai lệch số liệu",
+        button_label="Mẫu 2: Tin sai lệch số liệu",
         badge="Kịch bản phóng đại số liệu — bị phát hiện Mâu thuẫn ở Luồng 2",
         article=Article(
             url=None,
@@ -80,7 +80,7 @@ DEMO_PRESETS: tuple[DemoPreset, ...] = (
     ),
     DemoPreset(
         key="clickbait_rumor",
-        button_label="⚠️ Mẫu 3: Tin giật tít thiếu nguồn",
+        button_label="Mẫu 3: Tin giật tít thiếu nguồn",
         badge="Kịch bản văn phong giật tít, tiêu đề lệch nội dung — Điểm Luồng 1 thấp",
         article=Article(
             url=None,

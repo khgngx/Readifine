@@ -1,5 +1,6 @@
 """Đối chiếu nhận định bằng model mã nguồn mở: bge-m3 → bge-reranker-v2-m3 → NLI."""
 
+from collections.abc import Callable
 from functools import lru_cache
 from typing import Any, Literal
 
@@ -58,17 +59,29 @@ def _load_nli() -> Any:
     return pipeline("text-classification", model=get_settings().nli_model, top_k=None)
 
 
-def _rank_passages(claims: list[str], passages: list[str], top_k: int) -> list[list[str]]:
+def _silent(_message: str) -> None:
+    """Mặc định khi nơi gọi không cần theo dõi tiến độ."""
+
+
+def _rank_passages(
+    claims: list[str],
+    passages: list[str],
+    top_k: int,
+    on_step: Callable[[str], None] = _silent,
+) -> list[list[str]]:
     """Với mỗi nhận định, trả về tối đa `top_k` đoạn liên quan nhất (tốt nhất đứng đầu)."""
+    on_step("Đang tìm đoạn gần nghĩa bằng bge-m3 (lần đầu cần nạp mô hình)...")
     embedder = _load_embedder()
     passage_vectors = embedder.encode(passages, normalize_embeddings=True)
     claim_vectors = embedder.encode(claims, normalize_embeddings=True)
     # Vector đã chuẩn hoá nên tích vô hướng chính là cosine similarity.
     similarities = claim_vectors @ passage_vectors.T
 
+    on_step("Đang chuẩn bị bge-reranker-v2-m3...")
     reranker = _load_reranker()
     ranked: list[list[str]] = []
-    for claim, row in zip(claims, similarities, strict=True):
+    for number, (claim, row) in enumerate(zip(claims, similarities, strict=True), start=1):
+        on_step(f"Đang xếp hạng bằng chứng cho nhận định {number}/{len(claims)}...")
         order = sorted(range(len(passages)), key=lambda i: float(row[i]), reverse=True)
         candidates = [passages[i] for i in order[: top_k * RECALL_FACTOR]]
         scores = reranker.predict([(claim, passage) for passage in candidates])
@@ -107,7 +120,10 @@ def _decide_verdict(scores: list[dict[NliLabel, float]]) -> tuple[VerdictType, i
 
 
 def verify_claims_hf(
-    claims: list[Claim], passages: list[str], top_k: int = 3
+    claims: list[Claim],
+    passages: list[str],
+    top_k: int = 3,
+    on_step: Callable[[str], None] | None = None,
 ) -> list[ClaimVerdict]:
     """Phán định từng nhận định dựa trên các đoạn văn nguồn, không cần Gemini.
 
@@ -126,9 +142,11 @@ def verify_claims_hf(
             for c in claims
         ]
 
-    ranked = _rank_passages([c.text for c in claims], passages, top_k)
+    notify = on_step or _silent
+    ranked = _rank_passages([c.text for c in claims], passages, top_k, notify)
     verdicts: list[ClaimVerdict] = []
-    for claim, top_passages in zip(claims, ranked, strict=True):
+    for number, (claim, top_passages) in enumerate(zip(claims, ranked, strict=True), start=1):
+        notify(f"Đang phán định nhận định {number}/{len(claims)} bằng NLI...")
         verdict, index = _decide_verdict(_classify(claim.text, top_passages))
         verdicts.append(
             ClaimVerdict(claim=claim.text, verdict=verdict, evidence=top_passages[index])

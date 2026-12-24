@@ -1,6 +1,25 @@
 [server]
 headless = true
 
+# Chữ và màu của trang ?mode=app: cùng kiểu chữ Manrope với trang giới thiệu, màu lấy từ logo.
 [theme]
 base = "light"
-primaryColor = "#7C3AED"
+primaryColor = "#5f4fb2"
+backgroundColor = "#fef9f7"
+secondaryBackgroundColor = "#f6f0fc"
+textColor = "#1e1b4b"
+linkColor = "#4848ad"
+borderColor = "#e6daf3"
+codeTextColor = "#4848ad"
+codeBackgroundColor = "#f6f0fc"
+font = "Manrope:https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap"
+headingFont = "Manrope:https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap"
+codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&display=swap"
+dataframeBorderColor = "#e6daf3"
+dataframeHeaderBackgroundColor = "#f6f0fc"
+dataframeHeaderTextColor = "#4848ad"
+
+[theme.sidebar]
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f6f0fc"
+borderColor = "#e6daf3"
