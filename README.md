@@ -59,6 +59,9 @@
 * **Flow 1, internal checks (runs locally):** headline and body consistency (NLI), source attribution and named entities (NER), sensational language, and how specific the numbers and dates are.
 * **Flow 2, source cross-checking:** Gemini extracts claims, finds related articles with Google Search Grounding, and labels each claim `supported`, `contradicted` or `not_mentioned`.
 * **Open-source verifier:** `bge-m3` retrieval, `bge-reranker-v2-m3` reranking and NLI, shown next to the Gemini verdicts.
+* **Landing page + Scientific Workbench:** purple landing page (mascot, glass badges, hover and idle animations) and a 4-tab workbench: radar and weighted score, paragraph-level NLI, inline NER and clickbait highlighting, and a Text Representation lab (BoW, N-grams, TF-IDF, cosine VSM vs NLI, t-SNE/PCA) that maps the course syllabus onto the pipeline.
+* **One-click demo articles** and landing-page URL hand-off (`?mode=app&url=...`).
+* **Fine-tuning notebooks** for ViFactCheck, ReINTEL and PhoNER on Colab, with prepared datasets in `data/processed/`.
 * Fallback to other Gemini models and to Bing / Google News RSS when a request fails.
 * On-disk cache and recent analysis history.
 
@@ -78,8 +81,13 @@
 
 ```txt
 .
-├── app.py                  # Streamlit UI
+├── app.py                  # Streamlit UI (landing + workbench)
+├── web/index.html          # standalone landing page
 ├── readifine/
+│   ├── landing.py          # landing page HTML/CSS (liquid glass, animations)
+│   ├── ui_views.py         # workbench tabs, charts, highlighter
+│   ├── demo_presets.py     # one-click demo articles
+│   ├── assets/app_icon.png # mascot icon
 │   ├── extractor.py        # article extraction from URL or text
 │   ├── logic_check/        # Flow 1: NLI, NER, heuristics, scoring
 │   └── cross_check/        # Flow 2: claims, search, verifiers, cache
@@ -179,6 +187,8 @@ On the full test set (1,447 samples) the zero-shot mDeBERTa scores 0.782 accurac
 - [x] Open-source claim verifier and evaluation script
 - [x] Data preparation and fine-tuning notebooks
 - [x] Zero-shot baselines
+- [x] Landing page and scientific workbench UI
+- [x] Text Representation lab tied to the NLP syllabus
 - [ ] Evaluate the fine-tuned fact-checking model
 - [ ] Use the ReINTEL classifier in Flow 1
 
