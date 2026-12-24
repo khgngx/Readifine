@@ -1,11 +1,13 @@
 # Báo cáo đánh giá (Agent B)
 
+## Đã có
+- `baseline_mdeberta.{json,md}`: mDeBERTa chưa fine-tune trên ViFactCheck test (1447 mẫu): Accuracy 0.7816, Macro-F1 0.7827.
+
 ## Đang chờ
 | Kết quả | Chờ gì |
 |---|---|
-| `baseline_mdeberta.{json,md}` | Agent A xuất `data/processed/vifactcheck_test.parquet` |
-| `baseline_gemini.{json,md}` | File trên + `GEMINI_API_KEY` trong `.env` |
-| `review_round1.md` | Agent A commit `scripts/prepare_data.py` và notebook 02–04 |
+| `baseline_gemini.{json,md}` | `GEMINI_API_KEY` trong `.env` |
+| `review_round1.md` | Notebook 02–04 (`prepare_data.py` đã có, review được ngay) |
 
 ## Lệnh chạy baseline
 Parquet bị gitignore nên không theo nhánh: khi chạy trong worktree `Readifine-claude`, đổi `--data` thành `../Readifine/data/processed/vifactcheck_test.parquet`.
