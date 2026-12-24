@@ -10,17 +10,24 @@ from readifine.schemas import Article, Claim
 _CLAIMS_ADAPTER = TypeAdapter(list[Claim])
 
 
-def extract_claims(article: Article, max_claims: int = 7) -> list[Claim]:
-    """Trích 5–8 nhận định thực tế (facts/claims) quan trọng nhất từ bài báo."""
+def extract_claims(article: Article, max_claims: int = 6) -> list[Claim]:
+    """Trích 5–7 nhận định thực tế (atomic facts/claims) quan trọng nhất từ bài báo."""
     client = get_client()
     model = get_settings().gemini_model
 
+    published_note = f"Ngày đăng bài gốc: {article.published}\n" if article.published else ""
     prompt = (
         f"Bạn là biên tập viên kiểm chứng tin tức tiếng Việt.\n"
-        f"Hãy đọc bài báo dưới đây và trích xuất tối đa {max_claims} nhận định quan trọng, "
-        f"cụ thể và CÓ THỂ KIỂM CHỨNG ĐƯỢC (ai, làm gì, ở đâu, khi nào, số liệu bao nhiêu). "
-        f"Bỏ qua ý kiến chủ quan chung chung. Trả về bằng tiếng Việt ngắn gọn, "
-        f"mỗi mục là một câu.\n\n"
+        f"Hãy đọc bài báo dưới đây và trích xuất tối đa {max_claims} nhận định thực tế "
+        f"(atomic claims) quan trọng nhất, CỤ THỂ và CÓ THỂ KIỂM CHỨNG ĐƯỢC.\n"
+        f"Quy tắc bắt buộc:\n"
+        f"1. Mỗi nhận định là MỘT câu tiếng Việt hoàn chỉnh, độc lập (ghi rõ tên người, tổ chức, "
+        f"địa điểm, mốc thời gian, con số; KHÔNG dùng đại từ mơ hồ như 'ông này', 'đơn vị trên', "
+        f"'sự việc đó').\n"
+        f"2. Không gộp hai sự kiện rời rạc vào cùng một câu.\n"
+        f"3. Bỏ qua bình luận cảm tính, dự đoán tương lai chưa xảy ra "
+        f"hoặc câu mở đầu sáo rỗng.\n\n"
+        f"{published_note}"
         f"Tiêu đề: {article.title}\n"
         f"Nội dung:\n{article.text[:6000]}"
     )
@@ -36,5 +43,7 @@ def extract_claims(article: Article, max_claims: int = 7) -> list[Claim]:
     )
 
     if response.parsed is not None:
-        return _CLAIMS_ADAPTER.validate_python(response.parsed)
-    return _CLAIMS_ADAPTER.validate_json(response.text or "[]")
+        claims = _CLAIMS_ADAPTER.validate_python(response.parsed)
+    else:
+        claims = _CLAIMS_ADAPTER.validate_json(response.text or "[]")
+    return [Claim(text=c.text.strip()) for c in claims if c.text and c.text.strip()][:max_claims]

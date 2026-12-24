@@ -7,22 +7,21 @@ from readifine.schemas import Signal
 # Danh sách từ/cụm từ giật tít thường gặp trong tin tức tiếng Việt.
 # TODO: Thay thế hoặc bổ sung bằng mô hình phân loại fine-tuned trên ReINTEL / PhoBERT.
 SENSATIONAL_PHRASES = [
-    "sốc",
+    "cực sốc",
+    "gây sốc",
+    "sự thật gây sốc",
     "kinh hoàng",
-    "không thể tin",
     "không thể tin nổi",
+    "không thể tin được",
     "chấn động",
     "rúng động",
     "bàng hoàng",
-    "gây bão",
-    "gây sốt",
+    "gây bão mạng",
+    "dậy sóng mạng",
     "tá hỏa",
     "choáng váng",
-    "nóng hổi",
-    "cực sốc",
-    "khẩn cấp",
+    "tin nóng hổi",
     "bí mật động trời",
-    "sự thật gây sốc",
     "hé lộ sự thật",
 ]
 
@@ -53,7 +52,11 @@ def sensational_language(title: str, text: str) -> Signal:
     """Chấm điểm mức độ bình tĩnh (ngược với giật tít/cảm xúc mạnh)."""
     combined = f"{title}\n{text}"
     lowered = combined.lower()
-    found_phrases = [phrase for phrase in SENSATIONAL_PHRASES if phrase in lowered]
+    found_phrases = [
+        phrase
+        for phrase in SENSATIONAL_PHRASES
+        if re.search(rf"(?<!\w){re.escape(phrase)}(?!\w)", lowered)
+    ]
 
     exclamations = combined.count("!")
     multi_exclamations = len(re.findall(r"!{2,}|\?{2,}", combined))
