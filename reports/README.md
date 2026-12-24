@@ -2,12 +2,18 @@
 
 ## Đã có
 - `baseline_mdeberta.{json,md}`: mDeBERTa chưa fine-tune trên ViFactCheck test (1447 mẫu): Accuracy 0.7816, Macro-F1 0.7827.
+- `baseline_gemini.{json,md}` và `baseline_mdeberta_n200.{json,md}`: so trên cùng 200 mẫu (seed 42).
+
+| Model (200 mẫu) | Accuracy | Macro-F1 |
+|---|---|---|
+| Gemini (`gemini-2.5-flash`) | 0.8600 | 0.8554 |
+| mDeBERTa chưa fine-tune | 0.7900 | 0.7910 |
+
 - `review_round1.md`: nhận xét cho Agent A (2 lỗi P0 cần sửa trước khi chạy Colab).
 
 ## Đang chờ
 | Kết quả | Chờ gì |
 |---|---|
-| `baseline_gemini.{json,md}` | `GEMINI_API_KEY` trong `.env` |
 
 ## Lệnh chạy baseline
 Parquet bị gitignore nên không theo nhánh: khi chạy trong worktree `Readifine-claude`, đổi `--data` thành `../Readifine/data/processed/vifactcheck_test.parquet`.
