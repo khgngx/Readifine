@@ -202,6 +202,7 @@ uv run ruff check .
 | [02 Fact-check fine-tuning](notebooks/02_finetune_factcheck.ipynb) | mDeBERTa on ViFactCheck and ViNLI |
 | [03 ReINTEL fine-tuning](notebooks/03_finetune_reintel.ipynb) | ViSoBERT reliable / unreliable classifier |
 | [04 NER fine-tuning](notebooks/04_finetune_ner.ipynb) | Optional NER experiment on PhoNER_COVID19 |
+| [05 Check fine-tuned models](notebooks/05_check_finetuned_models.ipynb) | Colab-only evaluation of the three fine-tuned models against baselines, with a PASS/FAIL verdict |
 
 Each one opens in Colab, for example [notebook 02](https://colab.research.google.com/github/khgngx/Readifine/blob/main/notebooks/02_finetune_factcheck.ipynb).
 
