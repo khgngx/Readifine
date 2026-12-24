@@ -42,6 +42,23 @@ _ARROW_LEFT = (
     "%3Cpath d='M19 12H5M11 6l-6 6 6 6'/%3E%3C/svg%3E\")"
 )
 
+# Icon thỏ trắng lật trang báo thay cho hình người đạp xe mặc định của Streamlit
+_BUNNY_STATUS_SVG = (
+    "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40' fill='none'%3E"
+    "%3Crect width='40' height='40' rx='10' fill='%23ffffff'/%3E"
+    "%3Crect x='11' y='3' width='6' height='12' rx='3' fill='%23ffffff' stroke='%23cbb8ea' stroke-width='1.4'/%3E"
+    "%3Crect x='23' y='4' width='6' height='11' rx='3' fill='%23ffffff' stroke='%23cbb8ea' stroke-width='1.4'/%3E"
+    "%3Crect x='9' y='11' width='22' height='19' rx='9' fill='%23ffffff' stroke='%23cbb8ea' stroke-width='1.4'/%3E"
+    "%3Ccircle cx='16' cy='18' r='1.6' fill='%234c1d3d'%3E%3Canimate attributeName='cx' values='15.2;16.8;15.2' dur='1.4s' repeatCount='indefinite'/%3E%3C/circle%3E"
+    "%3Ccircle cx='24' cy='18' r='1.6' fill='%234c1d3d'%3E%3Canimate attributeName='cx' values='23.2;24.8;23.2' dur='1.4s' repeatCount='indefinite'/%3E%3C/circle%3E"
+    "%3Cpath d='M9 22Q20 26 31 22L31 26Q20 30 9 26Z' fill='%23b77ce6'/%3E"
+    "%3Cpath d='M7 25L20 27V37L7 35Z' fill='%23faf8fd' stroke='%238962cb' stroke-width='1.3'/%3E"
+    "%3Cpath d='M20 27L33 25V35L20 37Z' fill='%23f4eefb' stroke='%238962cb' stroke-width='1.3'/%3E"
+    "%3Cg%3E%3Cpath d='M20 27L33 25V35L20 37Z' fill='%23ffffff' stroke='%235f4fb2' stroke-width='1.3'/%3E"
+    "%3CanimateTransform attributeName='transform' type='scale' values='1 1;0.08 1;-1 1' keyTimes='0;0.5;1' dur='1.1s' repeatCount='indefinite' additive='sum'/%3E"
+    "%3C/g%3E%3C/svg%3E\")"
+)
+
 APP_CSS = (
     SCALE_CSS
     + """
@@ -146,13 +163,37 @@ APP_CSS = (
 .st-key-rf_ring { position: absolute; width: 0; height: 0; overflow: visible; }
 .rf-ring { position: fixed; top: 0; right: 138px; z-index: 999991; height: 60px; display: flex; align-items: center; gap: 10px; pointer-events: none; }
 .rf-ring::after { content: ""; width: 1px; height: 24px; margin-left: 8px; background: var(--rf-line); }
-/* Nút Stop của Streamlit (chỉ hiện lúc đang chạy) dời sang trái để vòng tròn luôn đứng cạnh Deploy. */
-[data-testid="stStatusWidget"] { position: fixed; top: 17px; right: 336px; }
+/* Nút Stop của Streamlit (chỉ hiện lúc đang chạy) dời sang trái & thay hình người đạp xe bằng chú thỏ đọc báo nền trắng. */
+[data-testid="stStatusWidget"] { position: fixed; top: 13px; right: 336px; display: flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border-radius: 999px; background: #ffffff; border: 1px solid var(--rf-line); box-shadow: var(--rf-shadow); }
+[data-testid="stStatusWidget"] > div > svg, [data-testid="stStatusWidget"] img { display: none !important; }
+[data-testid="stStatusWidget"]::before { content: ""; display: inline-block; width: 28px; height: 28px; flex: none; border-radius: 8px; background: __BUNNY__ center / contain no-repeat #ffffff; }
 .rf-ring-txt { text-align: right; line-height: 1.3; white-space: nowrap; }
 .rf-ring-txt b { display: block; font-size: 12.4px; font-weight: 800; color: var(--rf-ink); }
 .rf-ring-txt span { display: block; font-size: var(--rf-fs-micro); font-weight: 600; color: var(--rf-muted); }
 .rf-ring svg { display: block; width: 42px; height: 42px; flex: none; font-family: Manrope, sans-serif; }
-.rf-run { margin-bottom: 16px; background: #ffffff; border: 1px solid var(--rf-line); border-radius: 14px; box-shadow: var(--rf-shadow); overflow: hidden; }
+.rf-run { margin-bottom: 16px; background: #ffffff; border: 1px solid var(--rf-line); border-radius: 20px; box-shadow: var(--rf-shadow); overflow: hidden; }
+.rf-run-stage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 18px 20px 10px; background: #ffffff; text-align: center; border-bottom: 1px solid #f3ecf9; }
+.rf-bunny-loader { width: 148px; height: 128px; display: block; overflow: visible; }
+.rf-bunny-body { transform-origin: 90px 110px; animation: rfBunnyRead 2.2s ease-in-out infinite; }
+.rf-bunny-eyes { animation: rfEyeScan 1.6s ease-in-out infinite; }
+.rf-page-flip { transform-box: view-box; transform-origin: 90px 121px; animation: rfPageFlip 1.35s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite; }
+.rf-paw-right { transform-box: fill-box; transform-origin: center; animation: rfPawFlip 1.35s ease-in-out infinite; }
+.rf-run-paper-name b { display: block; font-size: 15px; font-weight: 800; letter-spacing: -0.015em; color: var(--rf-ink); }
+.rf-run-paper-name span { display: block; margin-top: 2px; font-size: var(--rf-fs-small); font-weight: 600; color: var(--rf-violet); }
+@keyframes rfBunnyRead { 0%, 100% { transform: translateY(0px) rotate(0deg); } 50% { transform: translateY(-2.5px) rotate(-0.8deg); } }
+@keyframes rfEyeScan { 0%, 100% { transform: translateX(-2px); } 50% { transform: translateX(2.5px); } }
+@keyframes rfPageFlip {
+  0% { transform: scaleX(1) skewY(0deg); opacity: 1; }
+  45% { transform: scaleX(0.06) skewY(-7deg); opacity: 0.95; }
+  55% { transform: scaleX(-0.06) skewY(7deg); opacity: 0.95; }
+  92% { transform: scaleX(-1) skewY(0deg); opacity: 0.85; }
+  100% { transform: scaleX(-1) skewY(0deg); opacity: 0; }
+}
+@keyframes rfPawFlip {
+  0%, 100% { transform: translate(0px, 0px); }
+  35% { transform: translate(-6px, -4px) rotate(-10deg); }
+  65% { transform: translate(0px, 0px); }
+}
 .rf-run-head { display: flex; align-items: center; gap: 10px; min-height: 40px; box-sizing: border-box; padding: 8px 16px; background: var(--rf-tint); font-size: var(--rf-fs-ui); font-weight: 700; color: var(--rf-ink-2); }
 .rf-run-body { padding: 16px 18px 12px; }
 .rf-run-bar { height: 8px; margin-bottom: 10px; border-radius: 999px; background: #ebe3f6; overflow: hidden; }
@@ -281,8 +322,8 @@ APP_CSS = (
   .rf-flow-box, .rf-claim-card { padding-inline: 15px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .rf-spin { animation: none; }
+  .rf-spin, .rf-bunny-body, .rf-bunny-eyes, .rf-page-flip, .rf-paw-right { animation: none; }
   .stButton button, .st-key-rf_back button::before { transition: none; }
 }
-""".replace("__ARROW__", _ARROW_LEFT)
+""".replace("__ARROW__", _ARROW_LEFT).replace("__BUNNY__", _BUNNY_STATUS_SVG)
 )

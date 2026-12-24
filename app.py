@@ -36,6 +36,7 @@ from readifine.ui_progress import (
     STEP_READ,
     STEP_RSS,
     ProgressTracker,
+    format_paper_name,
 )
 from readifine.ui_views import (
     render_article_and_kpi_strip,
@@ -196,6 +197,7 @@ progress = ProgressTracker(ring_slot=ring_slot, box_slot=st.empty(), steps=run_s
 
 read_failed = bool(url_error)
 if incoming_url:  # URL gửi sang từ ô nhập của trang giới thiệu
+    progress.set_paper(format_paper_name(url=incoming_url))
     progress.begin(STEP_READ)
     try:
         st.session_state["active_article"] = extract_from_url(incoming_url)
@@ -206,6 +208,11 @@ if incoming_url:  # URL gửi sang từ ô nhập của trang giới thiệu
         st.rerun()
 
 if analyze_url or analyze_text:
+    progress.set_paper(
+        format_paper_name(url=url_input)
+        if analyze_url
+        else format_paper_name(title=text_title_input or text_body_input[:40])
+    )
     progress.begin(STEP_READ)
     try:
         if analyze_url:
@@ -233,6 +240,9 @@ if article is None and read_failed:
 reference_text_input: str = st.session_state.get("active_ref_text", "")
 
 if article is not None:
+    progress.set_paper(
+        format_paper_name(source=article.source, url=article.url, title=article.title)
+    )
     art_key = article_cache_key(article)
     ref_hash = hashlib.sha256(reference_text_input.strip().encode("utf-8")).hexdigest()[:12]
     logic_sig = f"logic:{settings.nli_model}|{settings.ner_model}|{settings.reintel_model}"

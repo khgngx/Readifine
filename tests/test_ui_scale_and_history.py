@@ -6,7 +6,14 @@ from pathlib import Path
 from readifine.cross_check.cache import load_history, record_history
 from readifine.landing import LANDING_CSS, build_streamlit_landing_html
 from readifine.schemas import Article
-from readifine.ui_progress import STEP_FLOW1, STEP_HF, STEP_READ, STEP_RSS, ProgressTracker
+from readifine.ui_progress import (
+    STEP_FLOW1,
+    STEP_HF,
+    STEP_READ,
+    STEP_RSS,
+    ProgressTracker,
+    format_paper_name,
+)
 from readifine.ui_theme import APP_CSS, SCALE_CSS
 from readifine.ui_views import _md_escape, history_state
 
@@ -78,3 +85,17 @@ def test_progress_only_moves_forward_and_ends_at_100() -> None:
 
 def test_markdown_in_article_title_is_escaped() -> None:
     assert _md_escape("Giá *vàng* [tăng]\n:red[x]") == r"Giá \*vàng\* \[tăng\] \:red\[x\]"
+
+
+def test_bunny_loader_displays_escaped_paper_name() -> None:
+    assert format_paper_name(url="https://www.vnexpress.net/tin-tuc-1.html") == "vnexpress.net"
+    assert format_paper_name(source="Báo Thanh Niên") == "Báo Thanh Niên"
+    ring, box = _Slot(), _Slot()
+    tracker = ProgressTracker(ring_slot=ring, box_slot=box, steps=[STEP_READ, STEP_FLOW1])
+    tracker.set_paper("VnExpress <script>")
+    tracker.begin(STEP_READ)
+    rendered = box.html[-1]
+    assert "rf-bunny-loader" in rendered
+    assert "rf-page-flip" in rendered
+    assert "VnExpress &lt;script&gt;" in rendered
+    assert "<script>" not in rendered
