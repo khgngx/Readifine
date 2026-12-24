@@ -1,8 +1,15 @@
 [project]
 name = "readifine"
 version = "0.1.0"
-description = "Công cụ phân tích logic và đối chiếu tin tức tiếng Việt (MVP)"
+description = "Vietnamese news fact-checking: internal credibility signals (NLI, NER, heuristics) plus real-time cross-checking against related articles with Hugging Face models and Gemini."
 readme = "README.md"
+authors = [{ name = "Nguyen Van Khang" }]
+keywords = ["nlp", "vietnamese", "fact-checking", "misinformation", "huggingface", "streamlit", "gemini", "nli", "ner"]
+classifiers = [
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Natural Language :: Vietnamese",
+]
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "datasets>=5.2.0",
@@ -20,6 +27,10 @@ dependencies = [
     "trafilatura>=2.4.0",
     "transformers>=5.27.1",
 ]
+
+[project.urls]
+Homepage = "https://github.com/khgngx/Readifine"
+Issues = "https://github.com/khgngx/Readifine/issues"
 
 [build-system]
 requires = ["hatchling"]
