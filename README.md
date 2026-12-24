@@ -1,24 +1,40 @@
 <a id="readme-top"></a>
 
-[![Forks][forks-shield]][forks-url]
-[![Stargazers][stars-shield]][stars-url]
-[![Issues][issues-shield]][issues-url]
-
 <br />
 <div align="center">
-  <h3 align="center">Readifine</h3>
+  <a href="https://github.com/khgngx/Readifine">
+    <img src=".github/assets/logo.png" alt="Readifine logo" width="120" height="120">
+  </a>
+
+  <h1 align="center">Readifine</h1>
 
   <p align="center">
-    Credibility signals and source cross-checking for Vietnamese news, built with Streamlit, Hugging Face models and Gemini.
+    <b>Kiểm chứng tin tức tiếng Việt với bằng chứng đa nguồn mở.</b>
     <br />
-    <a href="https://github.com/khgngx/Readifine"><strong>Explore the docs »</strong></a>
+    Credibility signals and real-time source cross-checking for Vietnamese news, built with Streamlit, Hugging Face models and Gemini.
     <br />
     <br />
+    <a href="#getting-started"><strong>Get started »</strong></a>
+    &middot;
     <a href="https://github.com/khgngx/Readifine/issues/new?labels=bug">Report Bug</a>
     &middot;
     <a href="https://github.com/khgngx/Readifine/issues/new?labels=enhancement">Request Feature</a>
   </p>
+
+  <p align="center">
+    <img src="https://img.shields.io/badge/Macro--F1-0.783-7C3AED?style=for-the-badge" alt="Macro-F1 0.783">
+    <img src="https://img.shields.io/badge/Models-5_open--source-5B21B6?style=for-the-badge" alt="5 models">
+    <img src="https://img.shields.io/badge/Flows-2-C084FC?style=for-the-badge" alt="2 flows">
+    <img src="https://img.shields.io/badge/Colab-ready-F9AB00?style=for-the-badge&logo=googlecolab&logoColor=white" alt="Colab ready">
+  </p>
+
+  <img src=".github/assets/landing-preview.jpg" alt="Readifine landing page" width="520">
+  <p align="center"><sub>Landing page design: purple palette taken from the Readifine app icon.</sub></p>
 </div>
+
+[![Forks][forks-shield]][forks-url]
+[![Stargazers][stars-shield]][stars-url]
+[![Issues][issues-shield]][issues-url]
 
 <details>
   <summary>Table of Contents</summary>
@@ -56,14 +72,28 @@
 
 ### Features
 
-* **Flow 1, internal checks (runs locally):** headline and body consistency (NLI), source attribution and named entities (NER), sensational language, and how specific the numbers and dates are.
-* **Flow 2, source cross-checking:** Gemini extracts claims, finds related articles with Google Search Grounding, and labels each claim `supported`, `contradicted` or `not_mentioned`.
-* **Open-source verifier:** `bge-m3` retrieval, `bge-reranker-v2-m3` reranking and NLI, shown next to the Gemini verdicts.
-* **Landing page + Scientific Workbench:** purple landing page (mascot, glass badges, hover and idle animations) and a 4-tab workbench: radar and weighted score, paragraph-level NLI, inline NER and clickbait highlighting, and a Text Representation lab (BoW, N-grams, TF-IDF, cosine VSM vs NLI, t-SNE/PCA) that maps the course syllabus onto the pipeline.
-* **One-click demo articles** and landing-page URL hand-off (`?mode=app&url=...`).
+| | Flow 1: Internal logic | Flow 2: Real-time cross-check |
+|---|---|---|
+| **What it does** | Scores trust signals inside the article | Compares each claim with up to 5 related articles |
+| **Signals** | Title vs content (NLI), entities and sources (NER), clickbait, numbers and dates | Gemini Grounding, `bge-m3` retrieval, `bge-reranker-v2-m3`, cross-encoder NLI |
+| **Output** | Radar chart and weighted score | `supported` / `contradicted` / `not_mentioned` per claim |
+| **Runs** | Locally | Gemini API, with Bing / Google News RSS fallback |
+
+* **Scientific Workbench (4 tabs):** radar and weighted score, paragraph-level NLI, inline NER and clickbait highlighting, and a Text Representation lab (BoW, N-grams, TF-IDF, cosine VSM vs NLI, t-SNE/PCA) that maps the course syllabus onto the pipeline.
+* **Landing page** with idle and hover animations, and URL hand-off to the app (`?mode=app&url=...`).
+* **3 one-click demo articles**, on-disk cache and recent analysis history.
 * **Fine-tuning notebooks** for ViFactCheck, ReINTEL and PhoNER on Colab, with prepared datasets in `data/processed/`.
-* Fallback to other Gemini models and to Bing / Google News RSS when a request fails.
-* On-disk cache and recent analysis history.
+
+### Pipeline
+
+```mermaid
+flowchart LR
+    A[Article URL or text] --> B[Extractor]
+    B --> C[Flow 1: NLI + NER + heuristics]
+    B --> D[Flow 2: Claims -> Search -> bge-m3 -> Reranker -> NLI]
+    C --> E[Credibility signal report]
+    D --> E
+```
 
 <p align="right"><a href="#readme-top"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/assets/top-dark.svg"><img src=".github/assets/top-light.svg" width="26" height="26" alt="Back to top"></picture></a></p>
 
