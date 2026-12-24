@@ -12,6 +12,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+from readifine.landing import get_app_icon_data_uri
 from readifine.logic_check.diagnostics import ArticleDiagnostics
 from readifine.logic_check.scorer import _SIGNAL_WEIGHTS
 from readifine.logic_check.text_representation import TextRepresentationReport
@@ -74,7 +75,7 @@ html, body, [class*="css"] {
   font-family: 'JetBrains Mono', monospace;
   font-size: 11px;
   font-weight: 600;
-  color: #1e3a8a;
+  color: #4c1d95;
 }
 /* Article Header Card */
 .rf-art-card {
@@ -93,7 +94,7 @@ html, body, [class*="css"] {
   margin-bottom: 8px;
   font-size: 12px;
   font-weight: 700;
-  color: #1d4ed8;
+  color: #7c3aed;
 }
 .rf-art-headline {
   font-size: 22px;
@@ -114,7 +115,7 @@ html, body, [class*="css"] {
   padding: 16px 18px;
   border-radius: 18px;
   background: linear-gradient(145deg, rgba(255,255,255,0.96) 0%, rgba(243,247,255,0.88) 100%);
-  border: 1px solid #dbe7ff;
+  border: 1px solid #ede9fe;
   box-shadow: inset 0 1px 0 #ffffff, 0 10px 24px -16px rgba(29, 78, 216, 0.16);
 }
 .rf-kpi-label {
@@ -269,9 +270,9 @@ html, body, [class*="css"] {
   gap: 4px;
   padding: 3px 9px;
   border-radius: 999px;
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  color: #1d4ed8 !important;
+  background: #f5f3ff;
+  border: 1px solid #ddd6fe;
+  color: #7c3aed !important;
   font-family: 'JetBrains Mono', monospace;
   font-size: 11px;
   font-weight: 600;
@@ -291,7 +292,7 @@ html, body, [class*="css"] {
   padding: 20px 22px;
   border-radius: 18px;
   background: #ffffff;
-  border: 1px solid #dbe7ff;
+  border: 1px solid #ede9fe;
   box-shadow: inset 0 1px 0 #ffffff, 0 10px 26px -18px rgba(15, 23, 42, 0.1);
   font-size: 14.8px;
   line-height: 1.92;
@@ -315,7 +316,7 @@ html, body, [class*="css"] {
 }
 .rf-tok-per { background: #eef2ff; color: #3730a3; border: 1px solid #c7d2fe; }
 .rf-tok-org { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
-.rf-tok-loc { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+.rf-tok-loc { background: #f5f3ff; color: #5b21b6; border: 1px solid #ddd6fe; }
 .rf-tok-num { background: #fef3c7; color: #92400e; font-family: 'JetBrains Mono', monospace; font-size: 13px; }
 .rf-tok-attr { background: #f5f3ff; color: #6d28d9; border-bottom: 2px dashed #8b5cf6; border-radius: 4px 4px 0 0; }
 .rf-tok-alert { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
@@ -363,7 +364,7 @@ def render_workbench_header(nli_model: str, ner_model: str, gemini_model: str, h
     banner = f"""
     <div class="rf-wb-banner">
       <div>
-        <div class="rf-wb-title">🔎 Readifine Scientific NLP Workbench</div>
+        <div class="rf-wb-title"><img src="{get_app_icon_data_uri()}" style="width:30px;height:30px;border-radius:8px;vertical-align:middle;margin-right:8px;"/>Readifine Scientific NLP Workbench</div>
         <p class="rf-wb-sub">Phân tích tín hiệu ngữ nghĩa nội tại (NLI · NER · Stylometry) &amp; xác thực chéo đa nguồn báo chí</p>
       </div>
       <div class="rf-wb-badges">
@@ -385,7 +386,7 @@ def render_article_and_kpi_strip(
     src = html.escape(article.source or "Nguồn văn bản")
     pub = f"<span>· 📅 {html.escape(article.published)}</span>" if article.published else ""
     orig_link = (
-        f'<a href="{html.escape(article.url)}" target="_blank" style="color:#1d4ed8;text-decoration:none;">Mở bài gốc ↗</a>'
+        f'<a href="{html.escape(article.url)}" target="_blank" style="color:#7c3aed;text-decoration:none;">Mở bài gốc ↗</a>'
         if article.url
         else ""
     )
@@ -497,7 +498,7 @@ def render_gauge_and_signals(logic_report: LogicReport) -> None:
     full_html = f"""
     <div class="rf-flow-box">
       <div class="rf-flow-head">
-        <span class="rf-flow-tag" style="background:#eff6ff;color:#1d4ed8;">🧠 LUỒNG 1 · TÍN HIỆU LOGIC NỘI TẠI</span>
+        <span class="rf-flow-tag" style="background:#f5f3ff;color:#7c3aed;">🧠 LUỒNG 1 · TÍN HIỆU LOGIC NỘI TẠI</span>
         <span style="font-family:'JetBrains Mono',monospace;font-size:11px;color:#64748b;">Local HF Pipeline</span>
       </div>
       <div style="display:flex;align-items:center;gap:18px;padding:8px 4px 16px;">
@@ -576,7 +577,7 @@ def render_radar_svg(signals: list[Signal]) -> None:
             ang = -math.pi / 2 + (2 * math.pi * i / n)
             pts.append(f"{cx + r * math.cos(ang):.1f},{cy + r * math.sin(ang):.1f}")
         rings_svg.append(
-            f'<polygon points="{" ".join(pts)}" fill="none" stroke="#dbe7ff" stroke-width="1"/>'
+            f'<polygon points="{" ".join(pts)}" fill="none" stroke="#ede9fe" stroke-width="1"/>'
         )
 
     spokes_svg: list[str] = []
@@ -597,7 +598,7 @@ def render_radar_svg(signals: list[Signal]) -> None:
         ry = cy + (max_r * sc) * math.sin(ang)
         data_pts.append(f"{rx:.1f},{ry:.1f}")
         dots_svg.append(
-            f'<circle cx="{rx:.1f}" cy="{ry:.1f}" r="4.5" fill="#1d4ed8" stroke="#ffffff" stroke-width="2"/>'
+            f'<circle cx="{rx:.1f}" cy="{ry:.1f}" r="4.5" fill="#7c3aed" stroke="#ffffff" stroke-width="2"/>'
         )
 
         lx = cx + (max_r + 28) * math.cos(ang)
@@ -619,7 +620,7 @@ def render_radar_svg(signals: list[Signal]) -> None:
       <svg viewBox="0 0 450 305" width="100%" height="285">
         {"".join(rings_svg)}
         {"".join(spokes_svg)}
-        <polygon points="{" ".join(data_pts)}" fill="rgba(29, 78, 216, 0.18)" stroke="#1d4ed8" stroke-width="2.4"/>
+        <polygon points="{" ".join(data_pts)}" fill="rgba(124, 58, 237, 0.18)" stroke="#7c3aed" stroke-width="2.4"/>
         {"".join(dots_svg)}
         {"".join(labels_svg)}
       </svg>
@@ -941,20 +942,20 @@ def render_course_representation_tab(rep: TextRepresentationReport) -> None:
     sw_sample = ", ".join(pre.sample_removed_stopwords) if pre.sample_removed_stopwords else "không có"
 
     pipeline_html = f"""
-    <div style="padding:18px 22px;border-radius:18px;background:linear-gradient(135deg,#eff6ff 0%,#ffffff 100%);border:1px solid #bfdbfe;margin-bottom:16px;">
-      <div style="font-size:15px;font-weight:800;color:#1e3a8a;margin-bottom:6px;">
+    <div style="padding:18px 22px;border-radius:18px;background:linear-gradient(135deg,#f5f3ff 0%,#ffffff 100%);border:1px solid #ddd6fe;margin-bottom:16px;">
+      <div style="font-size:15px;font-weight:800;color:#4c1d95;margin-bottom:6px;">
         🎓 Đối chiếu Quy trình NLP 6 Bước &amp; Biểu diễn Văn bản trực tiếp trên Bài báo đang kiểm
       </div>
       <div style="font-size:13px;line-height:1.6;color:#334155;margin-bottom:10px;">
         Readifine kết hợp <strong>Classical NLP / Feature Engineering</strong> (BoW, N-Grams, TF-IDF, Luật miền tiếng Việt — <em>tính giải thích cao</em>) với <strong>Deep Learning Contextual Representations</strong> (mDeBERTa-v3, ELECTRA, bge-m3 — <em>nắm bắt ngữ cảnh, trật tự từ &amp; phủ định</em>).
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:6px;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;">
-        <span style="padding:4px 10px;border-radius:999px;background:#ffffff;border:1px solid #93c5fd;color:#1d4ed8;">1. Raw Text (Trafilatura)</span>
-        <span style="padding:4px 10px;border-radius:999px;background:#ffffff;border:1px solid #93c5fd;color:#1d4ed8;">2. Cleaning &amp; Stopwords</span>
-        <span style="padding:4px 10px;border-radius:999px;background:#ffffff;border:1px solid #93c5fd;color:#1d4ed8;">3. Tokenization (Word / Subword)</span>
-        <span style="padding:4px 10px;border-radius:999px;background:#ffffff;border:1px solid #93c5fd;color:#1d4ed8;">4. VSM (TF-IDF + Dense Embedding)</span>
-        <span style="padding:4px 10px;border-radius:999px;background:#ffffff;border:1px solid #93c5fd;color:#1d4ed8;">5. Hybrid Modeling (NLI + NER)</span>
-        <span style="padding:4px 10px;border-radius:999px;background:#ffffff;border:1px solid #93c5fd;color:#1d4ed8;">6. Evaluation (Macro-F1)</span>
+        <span style="padding:4px 10px;border-radius:999px;background:#ffffff;border:1px solid #c4b5fd;color:#7c3aed;">1. Raw Text (Trafilatura)</span>
+        <span style="padding:4px 10px;border-radius:999px;background:#ffffff;border:1px solid #c4b5fd;color:#7c3aed;">2. Cleaning &amp; Stopwords</span>
+        <span style="padding:4px 10px;border-radius:999px;background:#ffffff;border:1px solid #c4b5fd;color:#7c3aed;">3. Tokenization (Word / Subword)</span>
+        <span style="padding:4px 10px;border-radius:999px;background:#ffffff;border:1px solid #c4b5fd;color:#7c3aed;">4. VSM (TF-IDF + Dense Embedding)</span>
+        <span style="padding:4px 10px;border-radius:999px;background:#ffffff;border:1px solid #c4b5fd;color:#7c3aed;">5. Hybrid Modeling (NLI + NER)</span>
+        <span style="padding:4px 10px;border-radius:999px;background:#ffffff;border:1px solid #c4b5fd;color:#7c3aed;">6. Evaluation (Macro-F1)</span>
       </div>
     </div>
 
@@ -976,7 +977,7 @@ def render_course_representation_tab(rep: TextRepresentationReport) -> None:
       </div>
       <div class="rf-kpi-card">
         <div class="rf-kpi-label">4. Bag of N-Grams (1..3)</div>
-        <div class="rf-kpi-val" style="color:#1d4ed8">{pre.ngram_vocab_size} chiều</div>
+        <div class="rf-kpi-val" style="color:#7c3aed">{pre.ngram_vocab_size} chiều</div>
         <div class="rf-kpi-note">Unigram + Bigram + Trigram giữ trật tự cụm từ cục bộ</div>
       </div>
     </div>
@@ -1214,17 +1215,17 @@ def render_course_representation_tab(rep: TextRepresentationReport) -> None:
     ]
     tr_html = "".join(
         f"<tr style='border-bottom:1px solid #e2e8f0;'>"
-        f"<td style='padding:11px 14px;font-weight:800;color:#1e3a8a;width:25%;vertical-align:top;'>{html.escape(c1)}</td>"
+        f"<td style='padding:11px 14px;font-weight:800;color:#4c1d95;width:25%;vertical-align:top;'>{html.escape(c1)}</td>"
         f"<td style='padding:11px 14px;font-weight:600;color:#0f172a;width:27%;vertical-align:top;'>{html.escape(c2)}</td>"
         f"<td style='padding:11px 14px;color:#334155;line-height:1.55;vertical-align:top;'>{html.escape(c3)}</td>"
         f"</tr>"
         for c1, c2, c3 in syllabus_rows
     )
     table_html = f"""
-    <div style="border:1px solid #dbe7ff;border-radius:16px;overflow:hidden;background:#ffffff;">
+    <div style="border:1px solid #ede9fe;border-radius:16px;overflow:hidden;background:#ffffff;">
       <table style="width:100%;border-collapse:collapse;font-size:13px;text-align:left;">
         <thead>
-          <tr style="background:#eff6ff;border-bottom:1px solid #bfdbfe;color:#1e3a8a;font-size:12px;text-transform:uppercase;letter-spacing:0.03em;">
+          <tr style="background:#f5f3ff;border-bottom:1px solid #ddd6fe;color:#4c1d95;font-size:12px;text-transform:uppercase;letter-spacing:0.03em;">
             <th style="padding:11px 14px;">Chuyên đề Giáo trình NLP</th>
             <th style="padding:11px 14px;">Lý thuyết / Thuật toán</th>
             <th style="padding:11px 14px;">Hiện thực hóa cụ thể trong Readifine</th>

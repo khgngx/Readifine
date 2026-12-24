@@ -53,15 +53,28 @@ def _fallback_claims_from_article(article: Article, max_claims: int = 5) -> list
     return [Claim(text=c) for c in chosen]
 
 
-st.set_page_config(page_title="Readifine", page_icon="🔎", layout="wide")
+st.set_page_config(page_title="Readifine", page_icon="readifine/assets/app_icon.png", layout="wide")
 
 mode = st.query_params.get("mode", "landing")
 if mode != "app":
     st.markdown(build_streamlit_landing_html(cta_href="?mode=app"), unsafe_allow_html=True)
     st.stop()
 
+incoming_url = str(st.query_params.get("url", "")).strip()
+if incoming_url and st.session_state.get("last_qp_url") != incoming_url:
+    st.session_state["last_qp_url"] = incoming_url
+    try:
+        with st.spinner("Đang đọc bài báo..."):
+            st.session_state["active_article"] = extract_from_url(incoming_url)
+    except Exception as exc:  # noqa: BLE001
+        st.session_state["qp_error"] = f"Không đọc được URL: {exc}"
+    st.query_params.pop("url", None)
+
 settings = get_settings()
 hf_available = has_hf_verifier()
+
+if st.session_state.get("qp_error"):
+    st.error(st.session_state.pop("qp_error"))
 
 render_workbench_header(
     nli_model=settings.nli_model,
