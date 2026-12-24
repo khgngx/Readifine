@@ -1,0 +1,50 @@
+{
+  "model": "gemini-2.5-flash",
+  "data": "../Readifine/data/processed/vifactcheck_test.parquet",
+  "limit": 200,
+  "n_samples": 200,
+  "accuracy": 0.86,
+  "macro_f1": 0.8553731885020227,
+  "per_class": {
+    "supported": {
+      "precision": 0.8888888888888888,
+      "recall": 0.8780487804878049,
+      "f1": 0.8834355828220859,
+      "support": 82
+    },
+    "refuted": {
+      "precision": 0.7808219178082192,
+      "recall": 0.9661016949152542,
+      "f1": 0.8636363636363636,
+      "support": 59
+    },
+    "nei": {
+      "precision": 0.9347826086956522,
+      "recall": 0.7288135593220338,
+      "f1": 0.819047619047619,
+      "support": 59
+    }
+  },
+  "labels": [
+    "supported",
+    "refuted",
+    "nei"
+  ],
+  "confusion_matrix": [
+    [
+      72,
+      7,
+      3
+    ],
+    [
+      2,
+      57,
+      0
+    ],
+    [
+      7,
+      9,
+      43
+    ]
+  ]
+}

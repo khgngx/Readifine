@@ -1,0 +1,50 @@
+{
+  "model": "MoritzLaurer/mDeBERTa-v3-base-xnli-multilingual-nli-2mil7",
+  "data": "../Readifine/data/processed/vifactcheck_test.parquet",
+  "limit": 200,
+  "n_samples": 200,
+  "accuracy": 0.79,
+  "macro_f1": 0.7909986717326167,
+  "per_class": {
+    "supported": {
+      "precision": 0.7831325301204819,
+      "recall": 0.7926829268292683,
+      "f1": 0.7878787878787878,
+      "support": 82
+    },
+    "refuted": {
+      "precision": 0.88,
+      "recall": 0.7457627118644068,
+      "f1": 0.8073394495412844,
+      "support": 59
+    },
+    "nei": {
+      "precision": 0.7313432835820896,
+      "recall": 0.8305084745762712,
+      "f1": 0.7777777777777778,
+      "support": 59
+    }
+  },
+  "labels": [
+    "supported",
+    "refuted",
+    "nei"
+  ],
+  "confusion_matrix": [
+    [
+      65,
+      3,
+      14
+    ],
+    [
+      11,
+      44,
+      4
+    ],
+    [
+      7,
+      3,
+      49
+    ]
+  ]
+}
