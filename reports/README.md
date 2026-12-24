@@ -14,6 +14,7 @@
 ## Đang chờ
 | Kết quả | Chờ gì |
 |---|---|
+| `finetuned_*.{json,md}`, `comparison.md` | Model fine-tune từ Colab |
 
 ## Lệnh chạy baseline
 Parquet bị gitignore nên không theo nhánh: khi chạy trong worktree `Readifine-claude`, đổi `--data` thành `../Readifine/data/processed/vifactcheck_test.parquet`.
