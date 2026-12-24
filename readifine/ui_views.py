@@ -14,6 +14,7 @@ import streamlit as st
 
 from readifine.logic_check.diagnostics import ArticleDiagnostics
 from readifine.logic_check.scorer import _SIGNAL_WEIGHTS
+from readifine.logic_check.text_representation import TextRepresentationReport
 from readifine.schemas import Article, ClaimVerdict, CrossCheckReport, LogicReport, Signal
 
 WORKBENCH_CSS = """
@@ -932,3 +933,305 @@ def render_semantic_anatomy_tab(
             f"**Encoder NER:** `{ner_model}` (`aggregation_strategy='simple'`) · "
             f"**ReINTEL Classifier:** `{reintel_model or 'chưa bật'}`"
         )
+
+
+def render_course_representation_tab(rep: TextRepresentationReport) -> None:
+    """Tab 4: Phòng thí nghiệm Biểu diễn Văn bản (BoW, N-Grams, TF-IDF, Cosine VSM, t-SNE/PCA)."""
+    pre = rep.preprocessing
+    sw_sample = ", ".join(pre.sample_removed_stopwords) if pre.sample_removed_stopwords else "không có"
+
+    pipeline_html = f"""
+    <div style="padding:18px 22px;border-radius:18px;background:linear-gradient(135deg,#eff6ff 0%,#ffffff 100%);border:1px solid #bfdbfe;margin-bottom:16px;">
+      <div style="font-size:15px;font-weight:800;color:#1e3a8a;margin-bottom:6px;">
+        🎓 Đối chiếu Quy trình NLP 6 Bước &amp; Biểu diễn Văn bản trực tiếp trên Bài báo đang kiểm
+      </div>
+      <div style="font-size:13px;line-height:1.6;color:#334155;margin-bottom:10px;">
+        Readifine kết hợp <strong>Classical NLP / Feature Engineering</strong> (BoW, N-Grams, TF-IDF, Luật miền tiếng Việt — <em>tính giải thích cao</em>) với <strong>Deep Learning Contextual Representations</strong> (mDeBERTa-v3, ELECTRA, bge-m3 — <em>nắm bắt ngữ cảnh, trật tự từ &amp; phủ định</em>).
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:700;">
+        <span style="padding:4px 10px;border-radius:999px;background:#ffffff;border:1px solid #93c5fd;color:#1d4ed8;">1. Raw Text (Trafilatura)</span>
+        <span style="padding:4px 10px;border-radius:999px;background:#ffffff;border:1px solid #93c5fd;color:#1d4ed8;">2. Cleaning &amp; Stopwords</span>
+        <span style="padding:4px 10px;border-radius:999px;background:#ffffff;border:1px solid #93c5fd;color:#1d4ed8;">3. Tokenization (Word / Subword)</span>
+        <span style="padding:4px 10px;border-radius:999px;background:#ffffff;border:1px solid #93c5fd;color:#1d4ed8;">4. VSM (TF-IDF + Dense Embedding)</span>
+        <span style="padding:4px 10px;border-radius:999px;background:#ffffff;border:1px solid #93c5fd;color:#1d4ed8;">5. Hybrid Modeling (NLI + NER)</span>
+        <span style="padding:4px 10px;border-radius:999px;background:#ffffff;border:1px solid #93c5fd;color:#1d4ed8;">6. Evaluation (Macro-F1)</span>
+      </div>
+    </div>
+
+    <div class="rf-kpi-grid">
+      <div class="rf-kpi-card">
+        <div class="rf-kpi-label">1. Tokenization &amp; Stopwords</div>
+        <div class="rf-kpi-val">{pre.retained_content_token_count}/{pre.raw_token_count}</div>
+        <div class="rf-kpi-note">Đã lọc {pre.stopword_removed_count} từ dừng cho BoW/TF-IDF ({html.escape(sw_sample[:34])})</div>
+      </div>
+      <div class="rf-kpi-card">
+        <div class="rf-kpi-label">2. Ma trận Bag-of-Words</div>
+        <div class="rf-kpi-val">{pre.bow_matrix_shape[0]} × {pre.bow_matrix_shape[1]}</div>
+        <div class="rf-kpi-note">Từ vựng |V| = {pre.bow_matrix_shape[1]} từ nội dung độc nhất</div>
+      </div>
+      <div class="rf-kpi-card">
+        <div class="rf-kpi-label">3. Độ thưa Vector (Sparsity)</div>
+        <div class="rf-kpi-val" style="color:#d97706">{pre.bow_sparsity_pct:.1f}%</div>
+        <div class="rf-kpi-note">Tỷ lệ phần tử bằng 0 trong BoW (so với 0% ở Dense Embedding)</div>
+      </div>
+      <div class="rf-kpi-card">
+        <div class="rf-kpi-label">4. Bag of N-Grams (1..3)</div>
+        <div class="rf-kpi-val" style="color:#1d4ed8">{pre.ngram_vocab_size} chiều</div>
+        <div class="rf-kpi-note">Unigram + Bigram + Trigram giữ trật tự cụm từ cục bộ</div>
+      </div>
+    </div>
+    """
+    st.markdown(_compact_html(pipeline_html), unsafe_allow_html=True)
+
+    st.info(
+        "💡 **Nguyên lý Stop Word Removal trong hệ thống (bám sát lý thuyết Tiền xử lý):** "
+        "Ở nhánh **BoW / TF-IDF & truy xuất từ khóa**, hệ thống **loại bỏ từ dừng** (*của, và, các, tại...*) để giảm nhiễu chiều vector. "
+        "Ngược lại, ở nhánh **Deep Learning (`mDeBERTa-v3` NLI & `ELECTRA` NER)**, hệ thống **giữ nguyên 100% từ dừng** vì trật tự từ và hư từ "
+        "(*\"không có ai bị thương\"* khác hoàn toàn *\"có ai bị thương\"*) quyết định trực tiếp nhãn suy luận `Entailment / Contradiction`."
+    )
+
+    st.divider()
+    # Phần B: TF-IDF & Bag of N-Grams
+    st.subheader("📌 1. Trích xuất Đặc trưng & Từ khóa bằng BoW, N-Grams & TF-IDF")
+    st.latex(
+        r"\text{TF}(t, d) = \frac{\text{count}(t, d)}{|d|}, \qquad "
+        r"\text{IDF}(t) = \ln\!\left(\frac{N}{\text{df}(t)}\right) + 1, \qquad "
+        r"\text{TF-IDF}(t, d) = \text{TF}(t, d) \times \text{IDF}(t)"
+    )
+
+    col_tf_chart, col_tf_tbl = st.columns([1.2, 1], gap="large")
+    with col_tf_chart:
+        st.markdown("**Top 12 Đặc trưng Từ / Cụm N-Gram có Trọng số TF-IDF cao nhất**")
+        if rep.top_terms:
+            df_tf = pd.DataFrame(
+                [
+                    {
+                        "Đặc trưng": r.term,
+                        "Loại N-Gram": "Bigram (n=2)" if r.ngram_order >= 2 else "Unigram (n=1)",
+                        "TF-IDF": r.tfidf_max,
+                        "Tần suất BoW": r.bow_count,
+                        "IDF": r.idf,
+                    }
+                    for r in rep.top_terms
+                ]
+            )
+            tf_bar = (
+                alt.Chart(df_tf)
+                .mark_bar(cornerRadiusEnd=5, height=18)
+                .encode(
+                    y=alt.Y("Đặc trưng:N", sort="-x", title=None, axis=alt.Axis(labelLimit=180)),
+                    x=alt.X("TF-IDF:Q", title="Trọng số TF-IDF chuẩn hóa L2"),
+                    color=alt.Color(
+                        "Loại N-Gram:N",
+                        scale=alt.Scale(
+                            domain=["Unigram (n=1)", "Bigram (n=2)"],
+                            range=["#2563eb", "#059669"],
+                        ),
+                        legend=alt.Legend(orient="top", title=None),
+                    ),
+                    tooltip=["Đặc trưng", "Loại N-Gram", "TF-IDF", "Tần suất BoW", "IDF"],
+                )
+                .properties(height=alt.Step(28), padding={"top": 8, "bottom": 16, "left": 8, "right": 16})
+                .configure_view(strokeWidth=0)
+            )
+            st.altair_chart(tf_bar, use_container_width=True)
+        else:
+            st.caption("Không đủ từ vựng để tính TF-IDF.")
+
+    with col_tf_tbl:
+        st.markdown("**Bảng định lượng Vector hóa (`CountVectorizer` & `TfidfVectorizer`)**")
+        if rep.top_terms:
+            tbl_df = pd.DataFrame(
+                [
+                    {
+                        "Term / N-Gram": r.term,
+                        "Bậc n": f"{r.ngram_order}-gram",
+                        "BoW": r.bow_count,
+                        "TF": f"{r.tf:.3f}",
+                        "IDF": f"{r.idf:.2f}",
+                        "TF-IDF": f"{r.tfidf_max:.3f}",
+                    }
+                    for r in rep.top_terms
+                ]
+            )
+            st.dataframe(tbl_df, use_container_width=True, hide_index=True, height=365)
+
+    st.divider()
+    # Phần C: Vector Space Model Cosine Similarity vs Deep Learning NLI
+    st.subheader("📐 2. Mô hình Không gian Vector (VSM) & Cosine Similarity vs. Deep Learning NLI")
+    st.latex(
+        r"\text{similarity} = \cos(\theta) = \frac{\mathbf{A} \cdot \mathbf{B}}{\|\mathbf{A}\|_2 \, \|\mathbf{B}\|_2} "
+        r"= \frac{\sum_{i=1}^{|V|} A_i B_i}{\sqrt{\sum_{i=1}^{|V|} A_i^2} \, \sqrt{\sum_{i=1}^{|V|} B_i^2}}"
+    )
+    st.caption(
+        "So sánh trực tiếp trên từng đoạn văn của bài báo với Tiêu đề: **TF-IDF Cosine** & **Bag-of-N-Grams Cosine** "
+        "chỉ đo độ trùng lặp từ vựng bề mặt (dễ bị đánh lừa khi đảo trật tự từ kiểu *'dog bites man'* vs *'man bites dog'* hoặc câu phủ định), "
+        "trong khi **Deep Learning Contextual Representation (`mDeBERTa-v3`)** đo xác suất suy luận ngữ nghĩa thực sự."
+    )
+
+    if rep.vsm_vs_dl:
+        cmp_rows = []
+        ordered_p = [r.label for r in rep.vsm_vs_dl]
+        for r in rep.vsm_vs_dl:
+            for method_lbl, score_val in [
+                ("1. VSM: TF-IDF Cosine", r.tfidf_cosine),
+                ("2. VSM: Bag-of-N-Grams (1..3) Cosine", r.ngram_cosine),
+                ("3. Deep Learning: mDeBERTa-v3 NLI Entailment", r.dl_nli_entailment),
+            ]:
+                cmp_rows.append(
+                    {
+                        "Đoạn": r.label,
+                        "Phương pháp biểu diễn": method_lbl,
+                        "Điểm tương đồng / Suy luận": score_val,
+                        "Trích đoạn": r.preview,
+                    }
+                )
+        df_cmp = pd.DataFrame(cmp_rows)
+        cmp_chart = (
+            alt.Chart(df_cmp)
+            .mark_bar(cornerRadiusEnd=4)
+            .encode(
+                x=alt.X("Đoạn:N", sort=ordered_p, title=None, axis=alt.Axis(labelAngle=0)),
+                xOffset="Phương pháp biểu diễn:N",
+                y=alt.Y(
+                    "Điểm tương đồng / Suy luận:Q",
+                    scale=alt.Scale(domain=[0, 1]),
+                    title="Điểm số [0.0 – 1.0]",
+                ),
+                color=alt.Color(
+                    "Phương pháp biểu diễn:N",
+                    scale=alt.Scale(
+                        domain=[
+                            "1. VSM: TF-IDF Cosine",
+                            "2. VSM: Bag-of-N-Grams (1..3) Cosine",
+                            "3. Deep Learning: mDeBERTa-v3 NLI Entailment",
+                        ],
+                        range=["#60a5fa", "#818cf8", "#10b981"],
+                    ),
+                    legend=alt.Legend(orient="top", title=None, labelLimit=280),
+                ),
+                tooltip=["Đoạn", "Phương pháp biểu diễn", alt.Tooltip("Điểm tương đồng / Suy luận:Q", format=".3f"), "Trích đoạn"],
+            )
+            .properties(height=270, padding={"top": 10, "bottom": 16, "left": 8, "right": 16})
+            .configure_view(strokeWidth=0)
+        )
+        st.altair_chart(cmp_chart, use_container_width=True)
+
+    st.divider()
+    # Phần D: Giảm chiều trực quan hóa không gian vector 2D (t-SNE / PCA)
+    st.subheader(f"🌌 3. Trực quan hóa Không gian Vector 2 Chiều ({rep.projection_method})")
+    st.caption(
+        "Chiếu các vector biểu diễn của **Tiêu đề**, **Các đoạn văn trong bài**, **Nhận định (Claims)** và **Bằng chứng nguồn ngoài** "
+        "xuống mặt phẳng 2D (tương tự cơ chế *Embedding Projector / t-SNE* trong bài giảng) để quan sát sự phân cụm ngữ nghĩa."
+    )
+    if len(rep.points_2d) >= 2:
+        df_2d = pd.DataFrame([p.model_dump() for p in rep.points_2d])
+        cat_scale = alt.Scale(
+            domain=[
+                "Tiêu đề bài báo",
+                "Đoạn văn thân bài",
+                "Nhận định (Claim)",
+                "Bằng chứng nguồn ngoài",
+            ],
+            range=["#dc2626", "#2563eb", "#7c3aed", "#059669"],
+        )
+        pts = (
+            alt.Chart(df_2d)
+            .mark_circle(size=150, opacity=0.88, stroke="#ffffff", strokeWidth=2)
+            .encode(
+                x=alt.X("x:Q", scale=alt.Scale(padding=28), title="Chiều giảm chiều thứ 1 (Dim 1)"),
+                y=alt.Y("y:Q", scale=alt.Scale(padding=28), title="Chiều giảm chiều thứ 2 (Dim 2)"),
+                color=alt.Color(
+                    "category:N",
+                    scale=cat_scale,
+                    legend=alt.Legend(orient="top", title=None, labelLimit=220),
+                ),
+                tooltip=[
+                    alt.Tooltip("label:N", title="Đơn vị"),
+                    alt.Tooltip("category:N", title="Nhóm"),
+                    alt.Tooltip("cosine_to_title:Q", title="Cosine với Tiêu đề", format=".3f"),
+                    alt.Tooltip("preview:N", title="Nội dung"),
+                ],
+            )
+        )
+        txt_labels = (
+            alt.Chart(df_2d)
+            .mark_text(dy=-13, fontSize=11, fontWeight="bold")
+            .encode(
+                x="x:Q",
+                y="y:Q",
+                text="label:N",
+                color=alt.Color("category:N", scale=cat_scale, legend=None),
+            )
+        )
+        scatter = (
+            (pts + txt_labels)
+            .properties(height=330, padding={"top": 12, "bottom": 16, "left": 12, "right": 16})
+            .interactive()
+            .configure_view(strokeWidth=0)
+        )
+        st.altair_chart(scatter, use_container_width=True)
+
+    st.divider()
+    # Phần E: Bảng ánh xạ toàn bộ học phần NLP -> Readifine (bảng HTML tự xuống dòng, không cuộn ngang)
+    st.subheader("🗺️ 4. Bảng Ánh xạ Nội dung Học phần NLP ↔ Kiến trúc Thực tế của Readifine")
+    syllabus_rows = [
+        (
+            "1. Quy trình NLP 6 bước & Feature Engineering",
+            "Classical Handcrafted Features vs. Deep Learning Pipeline",
+            "Kiến trúc Hybrid: kết hợp đặc trưng thống kê & luật giải thích được (Luồng 1) với mạng sâu Transformer & Grounding (Luồng 1 + 2), đánh giá định lượng bằng Accuracy & Macro-F1 trên ViFactCheck.",
+        ),
+        (
+            "2. Tiền xử lý văn bản (Text Pre-processing)",
+            "Tokenization (Word / Morpheme / Subword) & Stop Word Removal",
+            "Loại bỏ từ dừng tiếng Việt khi tính BoW / TF-IDF để giảm chiều nhiễu; giữ nguyên 100% từ dừng & tách subword SentencePiece/WordPiece khi chạy mDeBERTa-v3 NLI và ELECTRA NER để bảo toàn sắc thái phủ định.",
+        ),
+        (
+            "3. Rule-based vs. Machine Learning-based Systems",
+            "Kết hợp mẫu quy tắc (regex / lexicon) với mô hình học từ dữ liệu",
+            "Rule-based bắt từ khóa giật tít, cụm dẫn nguồn & số liệu (heuristics.py); ML-based dùng NLI, NER và bộ phân loại ViSoBERT fine-tune trên ReINTEL (reintel.py).",
+        ),
+        (
+            "4. 10 Kỹ thuật Trích xuất Dữ liệu NLP",
+            "TF-IDF, Keyword Extraction, Embeddings, Summarization, NER, Tone",
+            "Áp dụng 8/10 kỹ thuật: (1) Tokenization, (3) Stopwords, (4) TF-IDF, (5) Keyword/Claim Extraction, (6) Dense Embeddings (bge-m3), (7) Sensational Tone, (9) Summarization (ViT5), (10) NER (ELECTRA).",
+        ),
+        (
+            "5 & 6. Vector Space Model, Cosine, BoW, N-Grams, TF-IDF",
+            "CountVectorizer, ngram_range=(1, 3), TfidfVectorizer, cos(θ)",
+            "Tính trực tiếp trên bài báo ở Tab 4 (text_representation.py) và dùng tích vô hướng vector chuẩn hóa L2 (cos θ) trong hf_verifier.py để truy xuất nhanh đoạn bằng chứng liên quan.",
+        ),
+        (
+            "7 & 8. Distributed & Universal Text Representations",
+            "Dense Embeddings (d=50..1024), Contextual Transformers (BERT/DeBERTa)",
+            "BAAI/bge-m3 (vector dày 1024 chiều, khắc phục OOV & độ thưa >65% của BoW) kết hợp Cross-Encoder bge-reranker-v2-m3 và mDeBERTa-v3 fine-tune trên ViFactCheck + ViNLI.",
+        ),
+        (
+            "9. Trực quan hóa Embeddings (Visualizing Embeddings)",
+            "Giảm chiều không gian nhiều chiều xuống 2D bằng t-SNE / PCA",
+            "Biểu đồ phân cụm không gian vector 2D tương tác ngay phía trên (sklearn.manifold.TSNE / PCA), quan sát trực tiếp cụm ngữ nghĩa giữa Tiêu đề, Đoạn văn, Claim và Bằng chứng nguồn ngoài.",
+        ),
+    ]
+    tr_html = "".join(
+        f"<tr style='border-bottom:1px solid #e2e8f0;'>"
+        f"<td style='padding:11px 14px;font-weight:800;color:#1e3a8a;width:25%;vertical-align:top;'>{html.escape(c1)}</td>"
+        f"<td style='padding:11px 14px;font-weight:600;color:#0f172a;width:27%;vertical-align:top;'>{html.escape(c2)}</td>"
+        f"<td style='padding:11px 14px;color:#334155;line-height:1.55;vertical-align:top;'>{html.escape(c3)}</td>"
+        f"</tr>"
+        for c1, c2, c3 in syllabus_rows
+    )
+    table_html = f"""
+    <div style="border:1px solid #dbe7ff;border-radius:16px;overflow:hidden;background:#ffffff;">
+      <table style="width:100%;border-collapse:collapse;font-size:13px;text-align:left;">
+        <thead>
+          <tr style="background:#eff6ff;border-bottom:1px solid #bfdbfe;color:#1e3a8a;font-size:12px;text-transform:uppercase;letter-spacing:0.03em;">
+            <th style="padding:11px 14px;">Chuyên đề Giáo trình NLP</th>
+            <th style="padding:11px 14px;">Lý thuyết / Thuật toán</th>
+            <th style="padding:11px 14px;">Hiện thực hóa cụ thể trong Readifine</th>
+          </tr>
+        </thead>
+        <tbody>{tr_html}</tbody>
+      </table>
+    </div>
+    """
+    st.markdown(_compact_html(table_html), unsafe_allow_html=True)

@@ -25,9 +25,11 @@ from readifine.extractor import extract_from_text, extract_from_url
 from readifine.landing import build_streamlit_landing_html
 from readifine.logic_check import run_logic_check
 from readifine.logic_check.diagnostics import ArticleDiagnostics, compute_article_diagnostics
+from readifine.logic_check.text_representation import analyze_text_representation
 from readifine.schemas import Article, Claim, ClaimVerdict, CrossCheckReport, LogicReport
 from readifine.ui_views import (
     render_article_and_kpi_strip,
+    render_course_representation_tab,
     render_cross_check_charts,
     render_gauge_and_signals,
     render_paragraph_nli_chart,
@@ -328,12 +330,13 @@ if article is not None:
     if diagnostics is not None:
         render_article_and_kpi_strip(article, logic_report, cross_report, diagnostics)
 
-    # 4. Ba chế độ xem trực quan rõ ràng (Bấm chuyển tab tức thì)
-    view_overview, view_charts, view_semantic = st.tabs(
+    # 4. Bốn chế độ xem trực quan rõ ràng (Bấm chuyển tab tức thì)
+    view_overview, view_charts, view_semantic, view_course = st.tabs(
         [
             "⚖️ 1. Kết quả Đối chiếu 2 Luồng",
             "📊 2. Biểu đồ Độ uy tín & NLI",
-            "🧬 3. Giải phẫu Ngữ nghĩa & Kỹ thuật NLP",
+            "🧬 3. Giải phẫu Ngữ nghĩa & NER",
+            "🎓 4. Biểu diễn Văn bản (BoW · TF-IDF · VSM · t-SNE)",
         ]
     )
 
@@ -422,6 +425,14 @@ if article is not None:
             )
         with st.expander("📄 Xem toàn văn thô đã trích xuất"):
             st.write(article.text)
+
+    with view_course:
+        rep_course = analyze_text_representation(
+            article=article,
+            diagnostics=diagnostics,
+            cross_report=cross_report,
+        )
+        render_course_representation_tab(rep_course)
 
     record_history(
         article,
