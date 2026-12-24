@@ -30,6 +30,7 @@ URL / văn bản ──► trích bài (trafilatura)
 | Dẫn nguồn và thực thể | NER (người, tổ chức, địa điểm) kết hợp regex cụm dẫn nguồn, trên 2.000 ký tự đầu | 0,30 |
 | Ngôn ngữ trung tính | Từ điển cụm giật tít, dấu cảm thán, từ viết hoa | 0,20 |
 | Số liệu và mốc thời gian | Regex | 0,15 |
+| Phân loại ReINTEL (tuỳ chọn, mặc định tắt) | ViSoBERT fine-tune, bật bằng `REINTEL_MODEL` | 0,30 |
 
 Điểm cuối là trung bình có trọng số của các tín hiệu chạy được. Tín hiệu bị lỗi được bỏ qua và báo trên giao diện.
 
@@ -49,7 +50,7 @@ URL / văn bản ──► trích bài (trafilatura)
 | `NlpHUST/ner-vietnamese-electra-base` | Nhận dạng thực thể | Encoder-only (ELECTRA) | Luồng 1 |
 | `BAAI/bge-m3` | Truy xuất ngữ nghĩa | Encoder, **bi-encoder** | Luồng 2 |
 | `BAAI/bge-reranker-v2-m3` | Xếp hạng lại | Encoder, **cross-encoder** | Luồng 2 |
-| `uitnlp/visobert` | Phân loại tin đáng tin | Encoder-only | Huấn luyện ở notebook 03, **chưa gắn vào app** |
+| `uitnlp/visobert` | Phân loại tin đáng tin | Encoder-only | Huấn luyện ở notebook 03; tín hiệu **tuỳ chọn** ở Luồng 1 (`REINTEL_MODEL`, mặc định tắt) |
 | `VietAI/vit5-base-vietnews-summarization` | Tóm tắt | Encoder–decoder (T5) | Chỉ trong notebook 01 |
 | Gemini | Rút claim, tìm nguồn, kiểm chứng | Mô hình sinh (LLM) có grounding | Luồng 2 |
 
@@ -97,7 +98,18 @@ Theo `notebooks/02_finetune_factcheck.ipynb`: fine-tune `mDeBERTa-v3-base-xnli` 
 
 **Sau fine-tune**
 
-<!-- TODO_FINETUNE_METRICS -->
+Đo trên Colab bằng notebook 05, độ dài tối đa 256 cho cả hai mô hình (vì vậy baseline lệch nhẹ so với bảng trên).
+
+| Bài toán | Mô hình | Accuracy | Macro-F1 |
+|---|---|---|---|
+| ViFactCheck test (1.447) | mDeBERTa zero-shot | 0,7740 | 0,7755 |
+| ViFactCheck test (1.447) | mDeBERTa **fine-tune** | 0,8804 | **0,8806** |
+| ReINTEL test (429) | Luôn đoán lớp đa số | 0,8322 | 0,4542 |
+| ReINTEL test (429) | ViSoBERT **fine-tune** | 0,8811 | **0,7758** |
+
+Fine-tune tăng Macro-F1 kiểm chứng 10,5 điểm. Với ReINTEL, Accuracy chỉ hơn baseline khoảng 5 điểm nhưng Macro-F1 cao hơn nhiều, nghĩa là mô hình nhận ra được lớp thiểu số.
+
+Chưa đo mô hình fine-tune trên 200 mẫu đã dùng cho Gemini, nên không so trực tiếp hai bên. Phép thử truy xuất (300 đoạn) cho TF-IDF MRR 0,991, `bge-m3` 0,986, thêm reranker 0,977: bài thử quá dễ, không cho thấy cải thiện.
 
 **Lưu ý khi đọc số liệu**
 
@@ -111,7 +123,8 @@ Theo `notebooks/02_finetune_factcheck.ipynb`: fine-tune `mDeBERTa-v3-base-xnli` 
 **Hạn chế**
 - Kiểm chứng phụ thuộc vào nguồn tìm được; tin quá mới có thể chưa có nguồn.
 - Nhánh RSS vẫn có thể lấy lại chính bài gốc qua link Google News (`reports/review_round3.md`).
-- Chưa đo chất lượng truy xuất bằng chứng.
-- Bộ phân loại ReINTEL chưa gắn vào app.
+- Chưa đo được chất lượng truy xuất: phép thử hiện tại quá dễ (TF-IDF đã gần tối đa).
+- App mặc định vẫn dùng mDeBERTa gốc; muốn dùng bản fine-tune phải đổi `NLI_MODEL`.
+- Tín hiệu ReINTEL mặc định tắt và chưa đánh giá trên bài báo đầy đủ (dữ liệu huấn luyện là bài đăng mạng xã hội).
 
 **Hướng phát triển:** đánh giá end-to-end trên bài báo thật; đo recall của bước truy xuất; hiệu chỉnh trọng số Luồng 1; phát hiện mâu thuẫn giữa nhiều nguồn.

@@ -1,7 +1,7 @@
 # Readifine — 10 câu hỏi phản biện và trả lời mẫu
 
 ## 1. Sao không chỉ gọi Gemini API mà phải thêm pipeline Hugging Face?
-Gemini mạnh hơn trên số đo của nhóm (Macro-F1 0,855 so với 0,791 của mDeBERTa chưa fine-tune, cùng 200 mẫu), nhưng phụ thuộc quota, mạng và không kiểm soát được mô hình. Pipeline mã nguồn mở chạy trên máy, tái lập được, fine-tune được, và cho một ý kiến thứ hai để người đọc thấy chỗ hai bên bất đồng.
+Trước fine-tune, Gemini mạnh hơn (Macro-F1 0,855 so với 0,791, cùng 200 mẫu). Sau fine-tune, mDeBERTa đạt 0,881 trên 1.447 mẫu, nhưng chưa đo trên đúng 200 mẫu đó nên chưa kết luận bên nào hơn. Ngoài ra Gemini phụ thuộc quota, mạng và không kiểm soát được mô hình. Pipeline mã nguồn mở chạy trên máy, tái lập được, fine-tune được, và cho một ý kiến thứ hai để người đọc thấy chỗ hai bên bất đồng.
 
 ## 2. Sao không kết luận "bài này 85% là thật"?
 Luồng 1 đo cách trình bày, không đo sự thật. Trọng số do nhóm đặt và chưa hiệu chỉnh trên dữ liệu, nên điểm không phải xác suất. Đưa ra "% thật" sẽ làm người dùng tin quá mức.

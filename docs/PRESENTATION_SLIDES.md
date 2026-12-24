@@ -48,7 +48,7 @@
 - Encoder–decoder: ViT5 (demo trong notebook)
 - Mô hình sinh: Gemini
 
-**Lời dẫn thuyết trình (Speaker notes):** Mỗi bài toán dùng họ kiến trúc phù hợp: phân loại và gán nhãn dùng encoder, sinh văn bản dùng mô hình sinh. ViT5 hiện chỉ nằm trong notebook demo, chưa chạy trong app. ViSoBERT được huấn luyện cho ReINTEL và cũng chưa gắn vào app.
+**Lời dẫn thuyết trình (Speaker notes):** Mỗi bài toán dùng họ kiến trúc phù hợp: phân loại và gán nhãn dùng encoder, sinh văn bản dùng mô hình sinh. ViT5 hiện chỉ nằm trong notebook demo, chưa chạy trong app. ViSoBERT được huấn luyện cho ReINTEL và là tín hiệu tuỳ chọn, mặc định tắt.
 
 ## Slide 7: Dữ liệu
 
@@ -60,16 +60,15 @@
 
 ## Slide 8: Thực nghiệm
 
-| Mô hình (200 mẫu) | Macro-F1 |
+| ViFactCheck test (1.447 mẫu) | Macro-F1 |
 |---|---|
-| Gemini 2.5 Flash | 0,855 |
-| mDeBERTa zero-shot | 0,791 |
+| mDeBERTa zero-shot | 0,776 |
+| mDeBERTa **fine-tune** | **0,881** |
 
-Toàn bộ test (1.447 mẫu), mDeBERTa zero-shot: 0,783
+- ReINTEL: 0,454 (đoán lớp đa số) → **0,776**
+- Gemini 2.5 Flash: 0,855 (trên 200 mẫu, không so trực tiếp)
 
-<!-- TODO_FINETUNE_METRICS -->
-
-**Lời dẫn thuyết trình (Speaker notes):** Trước khi fine-tune, mô hình mã nguồn mở thấp hơn Gemini khoảng 6 điểm trên cùng 200 mẫu. Đây là mốc để đo tác dụng của fine-tune. Phép đo cho sẵn bằng chứng, nên chỉ đánh giá bước kiểm chứng.
+**Lời dẫn thuyết trình (Speaker notes):** Sau khi fine-tune, Macro-F1 kiểm chứng tăng khoảng 10 điểm trên cùng tập test. Bộ phân loại ReINTEL cũng vượt xa cách đoán lớp đa số. Điểm của Gemini đo trên tập nhỏ hơn nên nhóm không so hơn thua. Phép đo cho sẵn bằng chứng, nên chỉ đánh giá bước kiểm chứng.
 
 ## Slide 9: Demo
 
@@ -83,6 +82,6 @@ Toàn bộ test (1.447 mẫu), mDeBERTa zero-shot: 0,783
 
 - Không kết luận "% thật/giả"
 - Phụ thuộc nguồn tìm được; chưa đo bước truy xuất
-- Tiếp theo: đánh giá end-to-end, gắn ReINTEL
+- Tiếp theo: đánh giá end-to-end, đo trên bài báo thật
 
 **Lời dẫn thuyết trình (Speaker notes):** Công cụ hỗ trợ người đọc chứ không thay người đọc. Điểm yếu lớn nhất là chưa đo được cả hệ thống trên bài báo thật, mới đo riêng bước kiểm chứng. Đó là việc nhóm muốn làm tiếp theo. Em xin cảm ơn.

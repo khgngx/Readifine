@@ -1,0 +1,89 @@
+{
+  "factcheck": {
+    "baseline_zero_shot": {
+      "accuracy": 0.774,
+      "macro_f1": 0.7755
+    },
+    "fine_tuned": {
+      "accuracy": 0.8804,
+      "macro_f1": 0.8806
+    }
+  },
+  "reintel": {
+    "majority_baseline": {
+      "accuracy": 0.8322,
+      "macro_f1": 0.4542
+    },
+    "fine_tuned": {
+      "accuracy": 0.8811,
+      "macro_f1": 0.7758
+    }
+  },
+  "ner": {
+    "base": {
+      "entities": 4,
+      "labels": [
+        "LOCATION",
+        "ORGANIZATION",
+        "PERSON"
+      ]
+    },
+    "fine_tuned": {
+      "entities": 6,
+      "labels": [
+        "DATE",
+        "LOCATION",
+        "NAME",
+        "ORGANIZATION"
+      ]
+    }
+  },
+  "retrieval": {
+    "pool_size": 300,
+    "tfidf": {
+      "recall@1": 0.9867,
+      "recall@3": 0.9933,
+      "recall@5": 0.9967,
+      "mrr": 0.9907
+    },
+    "bge-m3": {
+      "recall@1": 0.9767,
+      "recall@3": 0.9967,
+      "recall@5": 0.9967,
+      "mrr": 0.9864
+    },
+    "bge-m3+reranker": {
+      "recall@1": 0.9633,
+      "recall@3": 0.99,
+      "recall@5": 0.99,
+      "mrr": 0.9773
+    }
+  },
+  "verdict": [
+    [
+      "Fact-check",
+      "PASS",
+      "Macro-F1 0.7755 -> 0.8806 (+0.1051)"
+    ],
+    [
+      "ReINTEL",
+      "PASS",
+      "Macro-F1 0.4542 -> 0.7758 (+0.3216)"
+    ],
+    [
+      "NER",
+      "PASS",
+      "{'entities': 6, 'labels': ['DATE', 'LOCATION', 'NAME', 'ORGANIZATION']}"
+    ],
+    [
+      "bge-m3",
+      "WEAK",
+      "MRR TF-IDF 0.9907 -> bge-m3 0.9864 (-0.0043)"
+    ],
+    [
+      "Reranker",
+      "WEAK",
+      "MRR bge-m3 0.9864 -> +rerank 0.9773 (-0.0091)"
+    ]
+  ]
+}

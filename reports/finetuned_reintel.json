@@ -1,0 +1,7 @@
+{
+  "model": "khgngx/visobert-reintel",
+  "n": 429,
+  "max_length": 256,
+  "accuracy": 0.8811,
+  "macro_f1": 0.7758
+}

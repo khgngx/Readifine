@@ -12,10 +12,12 @@
 - `review_round1.md`: nhận xét cho Agent A (P0 đã được sửa).
 - `review_round2.md`: review cache, tìm nguồn và app; còn 1 lỗi P0 trong `app.py`.
 
-## Đang chờ
-| Kết quả | Chờ gì |
-|---|---|
-| `finetuned_*.{json,md}`, `comparison.md` | Model fine-tune từ Colab |
+## Sau fine-tune
+- `comparison.md`: bảng so sánh trước/sau.
+- `finetuned_mdeberta.{json,md}`: Macro-F1 0.8806 trên 1447 mẫu (zero-shot cùng lần chạy: 0.7755).
+- `finetuned_reintel.{json,md}`: Macro-F1 0.7758 trên 429 mẫu (đoán lớp đa số: 0.4542).
+- `finetune_check_report.json`: kết quả gốc từ Colab.
+- Chưa có: điểm fine-tune trên 200 mẫu của Gemini, F1 của NER.
 
 ## Lệnh chạy baseline
 Parquet bị gitignore nên không theo nhánh: khi chạy trong worktree `Readifine-claude`, đổi `--data` thành `../Readifine/data/processed/vifactcheck_test.parquet`.
