@@ -10,9 +10,14 @@ Cung cấp cả:
 
 from __future__ import annotations
 
-LANDING_CSS = """
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600&family=Manrope:wght@400;500;600;700;800&display=swap');
+FONT_LINK_HTML = (
+    '<link rel="preconnect" href="https://fonts.googleapis.com">'
+    '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+    '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?'
+    'family=JetBrains+Mono:wght@500;600&family=Manrope:wght@400;500;600;700;800&display=swap">'
+)
 
+LANDING_CSS = """
 :root {
   --rf-ink: #0b132b;
   --rf-ink-soft: #1e293b;
@@ -949,7 +954,7 @@ html, body, [data-testid="stApp"], [data-testid="stAppViewContainer"], [data-tes
   margin: 0 !important;
 }
 """
-    raw = f"<style>{chrome_reset}\n{LANDING_CSS}</style>\n{_landing_body_markup(cta_href)}"
+    raw = f"{FONT_LINK_HTML}\n<style>{LANDING_CSS}\n{chrome_reset}</style>\n{_landing_body_markup(cta_href)}"
     # Xóa khoảng trắng đầu dòng và dòng trống để Markdown parser không biến HTML thành code block.
     lines = [line.strip() for line in raw.splitlines() if line.strip()]
     return "\n".join(lines)
@@ -963,6 +968,7 @@ def build_standalone_landing_html(cta_href: str = "http://localhost:8501/?mode=a
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Readifine — Kiểm chứng tin tức tiếng Việt đa nguồn mở</title>
+  {FONT_LINK_HTML}
   <style>
     html, body {{
       margin: 0;
