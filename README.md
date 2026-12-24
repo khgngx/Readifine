@@ -28,8 +28,8 @@
     <img src="https://img.shields.io/badge/Colab-ready-F9AB00?style=for-the-badge&logo=googlecolab&logoColor=white" alt="Colab ready">
   </p>
 
-  <img src=".github/assets/landing-preview.jpg" alt="Readifine landing page" width="520">
-  <p align="center"><sub>Landing page design: purple palette taken from the Readifine app icon.</sub></p>
+  <img src=".github/assets/landing-preview.png" alt="Readifine landing page screenshot" width="760">
+  <p align="center"><sub>Readifine Landing Page (live capture) — giao diện tím lavender đồng bộ với icon ứng dụng.</sub></p>
 </div>
 
 [![Forks][forks-shield]][forks-url]
