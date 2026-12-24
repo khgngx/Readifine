@@ -146,7 +146,7 @@ def verify_claims_with_hf_sources(
             f"trên {len(passages)} đoạn bằng chứng..."
         )
 
-    raw_verdicts = verify_claims_hf(claims, passages, top_k=top_k)
+    raw_verdicts = verify_claims_hf(claims, passages, top_k=top_k, on_step=on_step)
     enriched: list[ClaimVerdict] = []
     for v in raw_verdicts:
         matched_url = url_by_passage.get(v.evidence)

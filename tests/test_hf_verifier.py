@@ -83,3 +83,12 @@ def test_empty_inputs_do_not_need_models() -> None:
 def test_invalid_top_k_raises() -> None:
     with pytest.raises(ValueError, match="top_k"):
         hf_verifier.verify_claims_hf([CLAIM], ["x"], top_k=0)
+
+
+def test_reports_progress_for_each_claim_without_changing_verdicts() -> None:
+    claims = [CLAIM, Claim(text="Giá vàng tăng.")]
+    passages = ["Cây cầu được khánh thành sáng nay.", "Giá vàng tăng nhẹ."]
+    steps: list[str] = []
+    with_steps = hf_verifier.verify_claims_hf(claims, passages, on_step=steps.append)
+    assert with_steps == hf_verifier.verify_claims_hf(claims, passages)
+    assert any("nhận định 2/2 bằng NLI" in s for s in steps)

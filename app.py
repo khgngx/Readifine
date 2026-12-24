@@ -2,6 +2,8 @@
 
 import hashlib
 import re
+from collections import Counter
+from typing import Any
 
 import streamlit as st
 
@@ -27,11 +29,20 @@ from readifine.logic_check import run_logic_check
 from readifine.logic_check.diagnostics import ArticleDiagnostics, compute_article_diagnostics
 from readifine.logic_check.text_representation import analyze_text_representation
 from readifine.schemas import Article, Claim, ClaimVerdict, CrossCheckReport, LogicReport
+from readifine.ui_progress import (
+    STEP_FLOW1,
+    STEP_GEMINI,
+    STEP_HF,
+    STEP_READ,
+    STEP_RSS,
+    ProgressTracker,
+)
 from readifine.ui_views import (
     render_article_and_kpi_strip,
     render_course_representation_tab,
     render_cross_check_charts,
     render_gauge_and_signals,
+    render_history,
     render_paragraph_nli_chart,
     render_radar_svg,
     render_semantic_anatomy_tab,
@@ -53,6 +64,12 @@ def _fallback_claims_from_article(article: Article, max_claims: int = 5) -> list
     return [Claim(text=c) for c in chosen]
 
 
+def _open_from_history(item: dict[str, Any]) -> None:
+    """Mở lại một bài trong lịch sử (chạy trước khi trang vẽ lại nên mục đang chọn đúng ngay)."""
+    st.session_state["active_article"] = Article.model_validate(item["article"])
+    st.session_state["active_ref_text"] = ""
+
+
 st.set_page_config(page_title="Readifine", page_icon="readifine/assets/app_icon.png", layout="wide")
 
 mode = st.query_params.get("mode", "landing")
@@ -63,18 +80,16 @@ if mode != "app":
 incoming_url = str(st.query_params.get("url", "")).strip()
 if incoming_url and st.session_state.get("last_qp_url") != incoming_url:
     st.session_state["last_qp_url"] = incoming_url
-    try:
-        with st.spinner("Đang đọc bài báo..."):
-            st.session_state["active_article"] = extract_from_url(incoming_url)
-    except Exception as exc:  # noqa: BLE001
-        st.session_state["qp_error"] = f"Không đọc được URL: {exc}"
     st.query_params.pop("url", None)
+else:
+    incoming_url = ""
 
 settings = get_settings()
 hf_available = has_hf_verifier()
 
-if st.session_state.get("qp_error"):
-    st.error(st.session_state.pop("qp_error"))
+url_error = st.session_state.pop("qp_error", None)
+if url_error:
+    st.error(url_error)
 
 render_workbench_header(
     nli_model=settings.nli_model,
@@ -83,12 +98,16 @@ render_workbench_header(
     has_key=bool(settings.gemini_api_key),
 )
 
+# Vòng tiến độ nằm cố định cạnh nút Deploy (CSS), không chiếm chỗ trong trang.
+with st.container(key="rf_ring"):
+    ring_slot = st.empty()
+
 with st.sidebar:
-    if st.button("← Trang giới thiệu", use_container_width=True):
+    if st.button("Trang giới thiệu", key="rf_back", use_container_width=True):
         st.query_params["mode"] = "landing"
         st.rerun()
 
-    st.header("⚙️ Cấu hình & Pipeline")
+    st.header("Cấu hình & Pipeline")
     if settings.gemini_api_key:
         st.success(f"Gemini: `{settings.gemini_model}` (đã kết nối)")
     else:
@@ -114,22 +133,13 @@ with st.sidebar:
     )
 
     st.divider()
-    st.subheader("🕘 Lịch sử phân tích gần đây")
-    history_items = load_history()
-    if not history_items:
-        st.caption("Chưa có bài báo nào trong lịch sử.")
-    else:
-        for idx, item in enumerate(history_items[:8]):
-            score = item.get("credibility_score")
-            score_txt = f"{score * 100:.0f}/100" if isinstance(score, int | float) else "N/A"
-            label = f"{item.get('title', 'Bài báo')[:52]} ({score_txt})"
-            if st.button(label, key=f"hist_{idx}", use_container_width=True):
-                st.session_state["active_article"] = Article.model_validate(item["article"])
-                st.session_state["active_ref_text"] = ""
+    st.subheader("Lịch sử phân tích gần đây")
+    # Danh sách được vẽ ở cuối trang, sau khi có kết quả, để bài mới và màu hiện ngay.
+    history_box = st.container()
 
 selected_preset: DemoPreset | None = None
 with st.container():
-    st.caption("🧪 **Chọn nhanh kịch bản Demo 1-Click (minh họa 3 nhóm bài báo điển hình):**")
+    st.caption("**Chọn nhanh kịch bản Demo 1-Click (minh họa 3 nhóm bài báo điển hình):**")
     preset_cols = st.columns(len(DEMO_PRESETS))
     for col, preset in zip(preset_cols, DEMO_PRESETS, strict=True):
         with col:
@@ -141,11 +151,11 @@ with st.container():
             ):
                 selected_preset = preset
 
-is_initial_input = "active_article" not in st.session_state and selected_preset is None
-with st.expander(
-    "📥 Nhập bài báo mới (Dán URL báo chí hoặc Dán văn bản)", expanded=is_initial_input
-):
-    tab_url, tab_text = st.tabs(["🔗 Dán URL bài báo", "📝 Dán nội dung văn bản"])
+is_initial_input = (
+    "active_article" not in st.session_state and selected_preset is None and not incoming_url
+)
+with st.expander("Nhập bài báo mới (Dán URL báo chí hoặc Dán văn bản)", expanded=is_initial_input):
+    tab_url, tab_text = st.tabs(["Dán URL bài báo", "Dán nội dung văn bản"])
 
     with tab_url:
         url_input = st.text_input(
@@ -177,30 +187,49 @@ if selected_preset is not None:
     st.session_state["active_article"] = selected_preset.article
     st.session_state["active_ref_text"] = selected_preset.reference_text
 
-if analyze_url or analyze_text:
+run_steps = [STEP_READ, STEP_FLOW1]
+if settings.gemini_api_key:
+    run_steps += [STEP_GEMINI] + ([STEP_HF] if enable_hf_verifier and hf_available else [])
+elif enable_hf_verifier and hf_available:
+    run_steps += [STEP_RSS, STEP_HF]
+progress = ProgressTracker(ring_slot=ring_slot, box_slot=st.empty(), steps=run_steps)
+
+read_failed = bool(url_error)
+if incoming_url:  # URL gửi sang từ ô nhập của trang giới thiệu
+    progress.begin(STEP_READ)
     try:
-        with st.spinner("Đang đọc và trích xuất bài báo..."):
-            if analyze_url:
-                url_key = normalize_url(url_input)
-                hashlib_key = article_cache_key(Article(url=url_key, title="_", text="_"))
-                cached_art = (
-                    None if bypass_cache else load_cached("articles", hashlib_key, Article)
-                )
-                if cached_art is not None:
-                    loaded_art = cached_art
-                else:
-                    loaded_art = extract_from_url(url_input)
-                    save_cached("articles", hashlib_key, loaded_art)
-                st.session_state["active_article"] = loaded_art
-                st.session_state["active_ref_text"] = ""
-            else:
-                loaded_art = extract_from_text(text_body_input, title=text_title_input or None)
-                st.session_state["active_article"] = loaded_art
-                st.session_state["active_ref_text"] = manual_ref_input
+        st.session_state["active_article"] = extract_from_url(incoming_url)
+        st.session_state["active_ref_text"] = ""
     except Exception as exc:  # noqa: BLE001
+        # Vẽ lại trang để khung nhập bài mở sẵn cho người dùng thử lại.
+        st.session_state["qp_error"] = f"Không đọc được URL: {exc}"
+        st.rerun()
+
+if analyze_url or analyze_text:
+    progress.begin(STEP_READ)
+    try:
+        if analyze_url:
+            url_key = normalize_url(url_input)
+            hashlib_key = article_cache_key(Article(url=url_key, title="_", text="_"))
+            cached_art = None if bypass_cache else load_cached("articles", hashlib_key, Article)
+            if cached_art is not None:
+                loaded_art = cached_art
+            else:
+                loaded_art = extract_from_url(url_input)
+                save_cached("articles", hashlib_key, loaded_art)
+            st.session_state["active_article"] = loaded_art
+            st.session_state["active_ref_text"] = ""
+        else:
+            loaded_art = extract_from_text(text_body_input, title=text_title_input or None)
+            st.session_state["active_article"] = loaded_art
+            st.session_state["active_ref_text"] = manual_ref_input
+    except Exception as exc:  # noqa: BLE001
+        read_failed = True
         st.error(f"Không thể đọc bài báo: {exc}")
 
 article: Article | None = st.session_state.get("active_article")
+if article is None and read_failed:
+    progress.fail()
 reference_text_input: str = st.session_state.get("active_ref_text", "")
 
 if article is not None:
@@ -215,6 +244,8 @@ if article is not None:
     cross_report: CrossCheckReport | None = None
     hf_verdicts: list[ClaimVerdict] | None = None
     cross_error_msg: str | None = None
+    flow1_failed = False
+    done_label: str | None = None
     logic_from_cache = False
     cross_from_cache = False
 
@@ -233,14 +264,15 @@ if article is not None:
         if logic_report is not None and diagnostics is not None:
             logic_from_cache = True
         else:
-            with st.spinner("Đang phân tích tín hiệu ngữ nghĩa, NLI từng đoạn & thực thể NER..."):
-                if logic_report is None:
-                    logic_report = run_logic_check(article)
-                    save_cached("logic", art_key, logic_report, signature=logic_sig)
-                if diagnostics is None:
-                    diagnostics = compute_article_diagnostics(article)
-                    save_cached("diagnostics", art_key, diagnostics, signature=diag_sig)
+            progress.begin(STEP_FLOW1)
+            if logic_report is None:
+                logic_report = run_logic_check(article)
+                save_cached("logic", art_key, logic_report, signature=logic_sig)
+            if diagnostics is None:
+                diagnostics = compute_article_diagnostics(article)
+                save_cached("diagnostics", art_key, diagnostics, signature=diag_sig)
     except Exception as exc:  # noqa: BLE001
+        flow1_failed = True
         st.error(f"Luồng 1 gặp lỗi: {exc}")
 
     # 2. Chạy Luồng 2 (Gemini + Search/RSS và/hoặc Open-Source HF Verifier)
@@ -257,22 +289,14 @@ if article is not None:
                 cross_from_cache = True
                 claims_for_hf = [Claim(text=v.claim) for v in cross_report.verdicts]
             else:
-                with st.status(
-                    "Đang đối chiếu chéo với các nguồn báo bên ngoài...", expanded=True
-                ) as status:
-                    cross_report, claims_for_hf, grounded_ctx_for_hf = (
-                        run_cross_check_with_context(
-                            article,
-                            on_step=status.write,
-                            extra_context=reference_text_input,
-                        )
-                    )
-                    save_cached("cross", art_key, cross_report, signature=cross_sig)
-                    status.update(
-                        label="Hoàn tất đối chiếu đa nguồn",
-                        state="complete",
-                        expanded=False,
-                    )
+                progress.begin(STEP_GEMINI)
+                cross_report, claims_for_hf, grounded_ctx_for_hf = run_cross_check_with_context(
+                    article,
+                    on_step=progress.note,
+                    extra_context=reference_text_input,
+                )
+                save_cached("cross", art_key, cross_report, signature=cross_sig)
+                done_label = "Hoàn tất đối chiếu đa nguồn"
 
             if enable_hf_verifier and hf_available and claims_for_hf:
                 claims_digest = hashlib.sha256(
@@ -285,22 +309,18 @@ if article is not None:
                     else load_cached("hf_verdicts", art_key, list[ClaimVerdict], signature=hf_sig)
                 )
                 if hf_verdicts is None:
-                    with st.status(
-                        "Đang chạy kiểm chứng độc lập bằng HF Verifier...", expanded=True
-                    ) as hf_status:
-                        hf_verdicts = verify_claims_with_hf_sources(
-                            claims=claims_for_hf,
-                            sources=cross_report.sources if cross_report else [],
-                            grounded_context=grounded_ctx_for_hf,
-                            reference_text=reference_text_input,
-                            on_step=hf_status.write,
-                        )
-                        save_cached("hf_verdicts", art_key, hf_verdicts, signature=hf_sig)
-                        hf_status.update(
-                            label="Hoàn tất HF Verifier",
-                            state="complete",
-                            expanded=False,
-                        )
+                    progress.begin(STEP_HF)
+                    hf_verdicts = verify_claims_with_hf_sources(
+                        claims=claims_for_hf,
+                        sources=cross_report.sources if cross_report else [],
+                        grounded_context=grounded_ctx_for_hf,
+                        reference_text=reference_text_input,
+                        on_step=progress.note,
+                    )
+                    save_cached("hf_verdicts", art_key, hf_verdicts, signature=hf_sig)
+                    done_label = (
+                        f"{done_label} & HF Verifier" if done_label else "Hoàn tất HF Verifier"
+                    )
         except MissingApiKeyError as exc:
             cross_error_msg = str(exc)
         except Exception as exc:  # noqa: BLE001
@@ -310,69 +330,67 @@ if article is not None:
             from readifine.cross_check.search import search_news_rss_fallback
 
             claims_for_hf = _fallback_claims_from_article(article)
-            with st.status("Đang tìm nguồn RSS & chạy HF Verifier...", expanded=True) as status:
-                rss_sources, rss_ctx = (
-                    ([], "")
-                    if reference_text_input.strip()
-                    else search_news_rss_fallback(article, k=5)
-                )
-                hf_verdicts = verify_claims_with_hf_sources(
-                    claims=claims_for_hf,
-                    sources=rss_sources,
-                    grounded_context=rss_ctx,
-                    reference_text=reference_text_input,
-                    on_step=status.write,
-                )
-                cross_report = CrossCheckReport(
-                    verdicts=hf_verdicts,
-                    sources=rss_sources,
-                    overall_summary=(
-                        "Kết quả đối chiếu trực tiếp từ pipeline mã nguồn mở "
-                        "(bge-m3 + Reranker + NLI)."
-                    ),
-                )
-                status.update(
-                    label="Hoàn tất đối chiếu bằng HF Verifier",
-                    state="complete",
-                    expanded=False,
-                )
+            progress.begin(STEP_RSS)
+            rss_sources, rss_ctx = (
+                ([], "") if reference_text_input.strip() else search_news_rss_fallback(article, k=5)
+            )
+            progress.begin(STEP_HF)
+            hf_verdicts = verify_claims_with_hf_sources(
+                claims=claims_for_hf,
+                sources=rss_sources,
+                grounded_context=rss_ctx,
+                reference_text=reference_text_input,
+                on_step=progress.note,
+            )
+            cross_report = CrossCheckReport(
+                verdicts=hf_verdicts,
+                sources=rss_sources,
+                overall_summary=(
+                    "Kết quả đối chiếu trực tiếp từ pipeline mã nguồn mở (bge-m3 + Reranker + NLI)."
+                ),
+            )
+            done_label = "Hoàn tất đối chiếu bằng HF Verifier"
         except Exception as exc:  # noqa: BLE001
             cross_error_msg = f"HF Verifier gặp lỗi: {exc}"
+
+    if read_failed or flow1_failed or cross_error_msg:
+        progress.fail()
+    else:
+        progress.finish(done_label)
 
     # 3. Hiển thị dải tiêu đề bài báo + 4 chỉ số KPI tổng quát
     if diagnostics is not None:
         render_article_and_kpi_strip(article, logic_report, cross_report, diagnostics)
 
     # 4. Bốn chế độ xem trực quan rõ ràng (Bấm chuyển tab tức thì)
-    view_overview, view_charts, view_semantic, view_course = st.tabs(
-        [
-            "⚖️ 1. Kết quả Đối chiếu 2 Luồng",
-            "📊 2. Biểu đồ Độ uy tín & NLI",
-            "🧬 3. Giải phẫu Ngữ nghĩa & NER",
-            "🎓 4. Biểu diễn Văn bản (BoW · TF-IDF · VSM · t-SNE)",
-        ]
-    )
+    with st.container(key="rf_main_tabs"):
+        view_overview, view_charts, view_semantic, view_course = st.tabs(
+            [
+                "1. Kết quả Đối chiếu 2 Luồng",
+                "2. Biểu đồ Độ uy tín & NLI",
+                "3. Giải phẫu Ngữ nghĩa & NER",
+                "4. Biểu diễn Văn bản :small[(BoW · TF-IDF · VSM · t-SNE)]",
+            ]
+        )
 
     with view_overview:
         col_left, col_right = st.columns([1, 1.15], gap="large")
 
         with col_left:
             if logic_from_cache:
-                st.caption("⚡ Tín hiệu Luồng 1 đọc nhanh từ cache.")
+                st.caption("Tín hiệu Luồng 1 đọc nhanh từ cache.")
             if logic_report is not None:
                 render_gauge_and_signals(logic_report)
 
         with col_right:
             flow2_head = (
                 '<div class="rf-flow-head">'
-                '<span class="rf-flow-tag" style="background:#ecfdf5;color:#047857;">'
-                "🌐 LUỒNG 2 · ĐỐI CHIẾU CHÉO ĐA NGUỒN</span>"
-                "<span style=\"font-family:'JetBrains Mono',monospace;"
-                'font-size:11px;color:#64748b;">Search / RSS + Verifier</span></div>'
+                '<span class="rf-flow-tag rf-flow-2">LUỒNG 2 · ĐỐI CHIẾU CHÉO ĐA NGUỒN</span>'
+                '<span class="rf-flow-note">Search / RSS + Verifier</span></div>'
             )
             st.markdown(flow2_head, unsafe_allow_html=True)
             if cross_from_cache:
-                st.caption("⚡ Kết quả đối chiếu đọc nhanh từ cache.")
+                st.caption("Kết quả đối chiếu đọc nhanh từ cache.")
             if cross_error_msg:
                 st.error(cross_error_msg)
             elif cross_report is None:
@@ -384,7 +402,7 @@ if article is not None:
                 st.info(cross_report.overall_summary)
                 if cross_report.sources:
                     with st.expander(
-                        f"📰 Danh sách {len(cross_report.sources)} nguồn báo liên quan đã thu thập",
+                        f"Danh sách {len(cross_report.sources)} nguồn báo liên quan đã thu thập",
                         expanded=True,
                     ):
                         for idx, src in enumerate(cross_report.sources, start=1):
@@ -400,11 +418,11 @@ if article is not None:
                     if paired:
                         agree = sum(1 for gv, hv in paired if gv == hv)
                         st.caption(
-                            f"🤝 Độ đồng thuận **Gemini ↔ Open-Source HF Verifier**: "
+                            f"Độ đồng thuận **Gemini ↔ Open-Source HF Verifier**: "
                             f"**{agree}/{len(paired)}** nhận định."
                         )
                     t_gem, t_hf = st.tabs(
-                        ["✦ Phán định Gemini", "🤗 Open-Source HF (bge-m3 + Reranker + NLI)"]
+                        ["Phán định Gemini", "Open-Source HF (bge-m3 + Reranker + NLI)"]
                     )
                     with t_gem:
                         render_verdict_cards(cross_report.verdicts)
@@ -436,7 +454,7 @@ if article is not None:
                 ner_model=settings.ner_model,
                 reintel_model=settings.reintel_model,
             )
-        with st.expander("📄 Xem toàn văn thô đã trích xuất"):
+        with st.expander("Xem toàn văn thô đã trích xuất"):
             st.write(article.text)
 
     with view_course:
@@ -451,4 +469,14 @@ if article is not None:
         article,
         credibility_score=logic_report.credibility_score if logic_report else None,
         verdicts_count=len(cross_report.verdicts) if cross_report else 0,
+        verdict_counts=(
+            dict(Counter(v.verdict for v in cross_report.verdicts)) if cross_report else None
+        ),
+    )
+
+with history_box:
+    render_history(
+        load_history()[:8],
+        active_key=article_cache_key(article) if article is not None else None,
+        on_open=_open_from_history,
     )

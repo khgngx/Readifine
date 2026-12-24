@@ -14,6 +14,8 @@ import base64
 from functools import lru_cache
 from pathlib import Path
 
+from readifine.ui_theme import SCALE_CSS
+
 FONT_LINK_HTML = (
     '<link rel="preconnect" href="https://fonts.googleapis.com">'
     '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
@@ -32,7 +34,9 @@ def get_app_icon_data_uri() -> str:
     return f"data:image/png;base64,{b64}"
 
 
-LANDING_CSS = """
+LANDING_CSS = (
+    SCALE_CSS
+    + """
 :root {
   --rf-ink: #0f172a;
   --rf-ink-soft: #1e1b4b;
@@ -121,7 +125,7 @@ LANDING_CSS = """
 .rf-container {
   position: relative;
   z-index: 2;
-  max-width: 1120px;
+  max-width: var(--rf-content);
   margin: 0 auto;
 }
 
@@ -138,8 +142,8 @@ LANDING_CSS = """
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 11px 16px 11px 20px;
-  border-radius: 20px;
+  padding: 10px 14px 10px 18px;
+  border-radius: var(--rf-r-lg);
   background: rgba(255, 255, 255, 0.86);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
@@ -154,15 +158,15 @@ LANDING_CSS = """
   align-items: center;
   gap: 11px;
   font-weight: 800;
-  font-size: 19px;
+  font-size: 18px;
   letter-spacing: -0.025em;
   color: var(--rf-ink-soft) !important;
   text-decoration: none !important;
 }
 
 .rf-brand-icon {
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   border-radius: 10px;
   object-fit: cover;
   box-shadow: 0 6px 14px -4px rgba(109, 40, 217, 0.42);
@@ -181,7 +185,7 @@ LANDING_CSS = """
 }
 
 .rf-nav-links a {
-  font-size: 13.8px;
+  font-size: var(--rf-fs-ui);
   font-weight: 600;
   color: #334155 !important;
   text-decoration: none !important;
@@ -194,15 +198,16 @@ LANDING_CSS = """
 
 /* Primary Purple Gradient Pill Button */
 .rf-btn-purple {
+  min-height: var(--rf-ctl);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 10px 20px;
-  border-radius: 12px;
+  padding: 0 18px;
+  border-radius: var(--rf-r-sm);
   background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%);
   color: #ffffff !important;
-  font-size: 13.5px;
+  font-size: var(--rf-fs-ui);
   font-weight: 700;
   letter-spacing: -0.01em;
   text-decoration: none !important;
@@ -247,7 +252,7 @@ LANDING_CSS = """
   background: rgba(255, 255, 255, 0.86);
   border: 1px solid rgba(216, 180, 254, 0.85);
   box-shadow: 0 6px 18px -8px rgba(124, 58, 237, 0.22);
-  font-size: 12.5px;
+  font-size: var(--rf-fs-small);
   font-weight: 700;
   color: var(--rf-violet-deep);
   margin-bottom: 18px;
@@ -262,8 +267,8 @@ LANDING_CSS = """
 }
 
 .rf-hero-h1 {
-  font-size: clamp(36px, 4.4vw, 52px) !important;
-  line-height: 1.13 !important;
+  font-size: clamp(32px, 3.9vw, var(--rf-fs-display)) !important;
+  line-height: 1.16 !important;
   font-weight: 800 !important;
   letter-spacing: -0.032em !important;
   color: var(--rf-ink) !important;
@@ -280,12 +285,12 @@ LANDING_CSS = """
 }
 
 .rf-hero-lead {
-  font-size: 16px !important;
+  font-size: var(--rf-fs-lead) !important;
   line-height: 1.62 !important;
   font-weight: 500 !important;
   color: var(--rf-muted) !important;
   margin: 0 0 24px !important;
-  max-width: 510px !important;
+  max-width: 480px !important;
   text-align: left !important;
 }
 
@@ -293,7 +298,7 @@ LANDING_CSS = """
 .rf-search-card {
   padding: 14px 16px;
   border-radius: 20px;
-  max-width: 530px;
+  max-width: 510px;
   transition: box-shadow 0.25s ease, transform 0.25s ease;
 }
 
@@ -312,13 +317,15 @@ LANDING_CSS = """
 }
 
 .rf-url-input {
+  height: var(--rf-ctl-lg);
+  box-sizing: border-box;
   flex: 1;
   min-width: 0;
-  padding: 12px 15px;
-  border-radius: 12px;
+  padding: 0 14px;
+  border-radius: var(--rf-r-sm);
   border: 1px solid rgba(203, 213, 225, 0.85);
   background: rgba(255, 255, 255, 0.95);
-  font-size: 13.5px;
+  font-size: var(--rf-fs-body);
   font-weight: 500;
   color: var(--rf-ink);
   outline: none;
@@ -341,7 +348,7 @@ LANDING_CSS = """
   flex-wrap: wrap;
   gap: 12px;
   padding: 0 4px;
-  font-size: 12.2px;
+  font-size: var(--rf-fs-small);
   font-weight: 700;
   color: #475569;
 }
@@ -392,7 +399,7 @@ LANDING_CSS = """
 }
 
 .rf-quick-enter {
-  font-size: 12px;
+  font-size: var(--rf-fs-small);
   font-weight: 700;
   color: var(--rf-violet) !important;
   text-decoration: none !important;
@@ -405,7 +412,7 @@ LANDING_CSS = """
 /* Right Hero Mascot Stage */
 .rf-hero-right {
   position: relative;
-  height: 390px;
+  height: 356px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -426,7 +433,7 @@ LANDING_CSS = """
   position: relative;
   z-index: 2;
   width: 278px;
-  height: 318px;
+  height: 292px;
   filter: drop-shadow(0 20px 30px rgba(91, 33, 182, 0.18));
   animation: rfMascotBob 5.6s ease-in-out infinite;
 }
@@ -470,7 +477,7 @@ LANDING_CSS = """
 }
 
 .rf-m-num {
-  font-size: 22px;
+  font-size: var(--rf-fs-h2);
   font-weight: 800;
   letter-spacing: -0.03em;
   color: var(--rf-violet-deep);
@@ -478,7 +485,7 @@ LANDING_CSS = """
 }
 
 .rf-m-lbl {
-  font-size: 11px;
+  font-size: var(--rf-fs-micro);
   font-weight: 600;
   color: var(--rf-muted);
   line-height: 1.3;
@@ -492,7 +499,7 @@ LANDING_CSS = """
 }
 
 .rf-trust-title {
-  font-size: 12.2px;
+  font-size: var(--rf-fs-small);
   font-weight: 600;
   color: var(--rf-muted-light);
   margin-bottom: 14px;
@@ -510,12 +517,12 @@ LANDING_CSS = """
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 7px 15px;
+  padding: 6px 14px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.92);
   border: 1px solid rgba(226, 232, 240, 0.95);
   box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.06);
-  font-size: 12.8px;
+  font-size: var(--rf-fs-small);
   font-weight: 700;
   color: #334155;
   transition: transform 0.2s ease, border-color 0.2s ease;
@@ -528,15 +535,15 @@ LANDING_CSS = """
 
 /* Main Content Body */
 .rf-body-section {
-  max-width: 1120px;
+  max-width: calc(var(--rf-content) + 48px);
   margin: 0 auto;
-  padding: 52px 24px 0;
+  padding: 48px 24px 0;
 }
 
 .rf-sec-heading {
   text-align: center !important;
-  font-size: clamp(27px, 3.3vw, 37px) !important;
-  line-height: 1.2 !important;
+  font-size: clamp(23px, 2.6vw, var(--rf-fs-h1)) !important;
+  line-height: 1.24 !important;
   font-weight: 800 !important;
   letter-spacing: -0.028em !important;
   color: var(--rf-ink) !important;
@@ -546,7 +553,7 @@ LANDING_CSS = """
 
 .rf-sec-desc {
   text-align: center !important;
-  font-size: 14.8px !important;
+  font-size: var(--rf-fs-title) !important;
   line-height: 1.62 !important;
   color: var(--rf-muted) !important;
   max-width: 600px !important;
@@ -563,7 +570,7 @@ LANDING_CSS = """
 
 .rf-flow-card {
   padding: 24px 26px;
-  border-radius: 24px;
+  border-radius: var(--rf-r-lg);
   background: #ffffff;
   border: 1px solid #ede9fe;
   box-shadow:
@@ -583,7 +590,7 @@ LANDING_CSS = """
 }
 
 .rf-flow-card-title {
-  font-size: 18px !important;
+  font-size: var(--rf-fs-h3) !important;
   font-weight: 800 !important;
   letter-spacing: -0.02em !important;
   color: var(--rf-ink) !important;
@@ -616,7 +623,7 @@ LANDING_CSS = """
   border-radius: 12px;
   background: #faf8ff;
   border: 1px solid #ede9fe;
-  font-size: 12.5px;
+  font-size: var(--rf-fs-small);
   font-weight: 700;
   color: #1e293b;
   transition: background 0.2s ease, transform 0.2s ease;
@@ -657,7 +664,7 @@ LANDING_CSS = """
 }
 
 .rf-f1-score {
-  font-size: 26px;
+  font-size: var(--rf-fs-h2);
   font-weight: 800;
   letter-spacing: -0.03em;
   color: var(--rf-violet-deep);
@@ -665,7 +672,7 @@ LANDING_CSS = """
 }
 
 .rf-f1-score-lbl {
-  font-size: 11.5px;
+  font-size: var(--rf-fs-micro);
   font-weight: 600;
   color: var(--rf-muted);
 }
@@ -681,7 +688,7 @@ LANDING_CSS = """
 }
 
 .rf-powered-lbl {
-  font-size: 11.5px;
+  font-size: var(--rf-fs-micro);
   font-weight: 600;
   color: var(--rf-muted-light);
   margin-right: 4px;
@@ -695,7 +702,7 @@ LANDING_CSS = """
   border-radius: 999px;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
-  font-size: 11.2px;
+  font-size: var(--rf-fs-micro);
   font-weight: 700;
   color: #334155;
 }
@@ -709,7 +716,7 @@ LANDING_CSS = """
 /* 5-Model Horizontal Pipeline Card */
 .rf-pipe-card {
   padding: 24px 26px;
-  border-radius: 24px;
+  border-radius: var(--rf-r-lg);
   background: linear-gradient(180deg, #faf8ff 0%, #f5f3ff 100%);
   border: 1px solid #e9d5ff;
   box-shadow: 0 14px 34px -18px rgba(109, 40, 217, 0.14);
@@ -726,7 +733,7 @@ LANDING_CSS = """
 }
 
 .rf-pipe-heading {
-  font-size: 16px;
+  font-size: var(--rf-fs-h3);
   font-weight: 800;
   color: var(--rf-ink);
 }
@@ -741,7 +748,7 @@ LANDING_CSS = """
   border-radius: 999px;
   background: #ffffff;
   border: 1px solid #ddd6fe;
-  font-size: 11.2px;
+  font-size: var(--rf-fs-micro);
   font-weight: 700;
   color: var(--rf-violet-deep);
 }
@@ -782,7 +789,7 @@ LANDING_CSS = """
 }
 
 .rf-pipe-node-title {
-  font-size: 13.2px;
+  font-size: var(--rf-fs-ui);
   font-weight: 800;
   color: var(--rf-ink);
   margin-bottom: 2px;
@@ -790,7 +797,7 @@ LANDING_CSS = """
 
 .rf-pipe-node-sub {
   font-family: 'JetBrains Mono', monospace;
-  font-size: 10.8px;
+  font-size: var(--rf-fs-micro);
   color: var(--rf-muted-light);
 }
 
@@ -808,8 +815,8 @@ LANDING_CSS = """
   grid-template-columns: 170px 1fr;
   align-items: center;
   gap: 24px;
-  padding: 28px 36px 28px 28px;
-  border-radius: 26px;
+  padding: 24px 32px 24px 26px;
+  border-radius: var(--rf-r-lg);
   background:
     radial-gradient(circle at 88% 20%, rgba(167, 139, 250, 0.28) 0%, rgba(255, 255, 255, 0) 60%),
     linear-gradient(135deg, #f3e8ff 0%, #faf5ff 52%, #eef2ff 100%);
@@ -831,7 +838,7 @@ LANDING_CSS = """
 }
 
 .rf-cta-content h3 {
-  font-size: clamp(21px, 2.6vw, 27px) !important;
+  font-size: var(--rf-fs-h2) !important;
   font-weight: 800 !important;
   letter-spacing: -0.025em !important;
   color: var(--rf-ink) !important;
@@ -839,7 +846,7 @@ LANDING_CSS = """
 }
 
 .rf-cta-content p {
-  font-size: 14px !important;
+  font-size: var(--rf-fs-body) !important;
   line-height: 1.58 !important;
   color: var(--rf-muted) !important;
   margin: 0 0 16px !important;
@@ -854,9 +861,21 @@ LANDING_CSS = """
   flex-wrap: wrap;
 }
 
+/* Ô nhập và nút đi kèm cao bằng nhau */
+.rf-search-row .rf-btn-purple, .rf-cta-form .rf-btn-purple {
+  min-height: var(--rf-ctl-lg);
+}
+/* Streamlit tự thêm lề và biểu tượng liên kết vào tiêu đề, làm lệch tâm và giãn khoảng cách */
+.rf-shell :is(h1, h2, h3) {
+  padding: 0 !important;
+}
+.rf-shell [data-testid="stHeaderActionElements"] {
+  display: none !important;
+}
+
 @media (max-width: 960px) {
   .rf-hero-grid, .rf-flows-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .rf-nav-links {
     display: none;
@@ -873,6 +892,16 @@ LANDING_CSS = """
   }
   .rf-cta-content {
     text-align: center;
+  }
+}
+
+@media (max-width: 560px) {
+  .rf-search-row, .rf-cta-form {
+    flex-wrap: wrap;
+  }
+  .rf-search-row > *, .rf-cta-form > :not([type="hidden"]) {
+    flex: 1 1 100% !important;
+    justify-content: center;
   }
 }
 
@@ -954,6 +983,7 @@ LANDING_CSS = """
   }
 }
 """
+)
 
 
 def _mascot_reading_svg() -> str:
@@ -1162,7 +1192,7 @@ def _landing_body_markup(cta_href: str, form_action: str = "") -> str:
 
           <div class="rf-m-card rf-m-card-lat rf-liquid-glass">
             <div class="rf-m-lbl">Độ trễ Local</div>
-            <div class="rf-m-num" style="font-size:17px;">&lt; 2.4 giây</div>
+            <div class="rf-m-num" style="font-size:var(--rf-fs-h3);">&lt; 2.4 giây</div>
           </div>
 
           <div class="rf-m-card rf-m-card-chk rf-liquid-glass">
@@ -1174,7 +1204,7 @@ def _landing_body_markup(cta_href: str, form_action: str = "") -> str:
           </div>
 
           <div class="rf-m-card rf-m-card-mod rf-liquid-glass">
-            <div class="rf-m-num" style="font-size:18px;">5 Model</div>
+            <div class="rf-m-num" style="font-size:var(--rf-fs-h3);">5 Model</div>
             <div class="rf-m-lbl">NLP mã<br/>nguồn mở</div>
           </div>
 
@@ -1386,7 +1416,7 @@ def _landing_body_markup(cta_href: str, form_action: str = "") -> str:
         <form class="rf-cta-form" action="{form_action}" method="get" target="_self">
           <input type="hidden" name="mode" value="app" />
           <input class="rf-url-input" type="text" name="url" placeholder="Dán URL bài báo (VnExpress, Thanh Niên, Tuổi Trẻ...)" autocomplete="off" />
-          <button class="rf-btn-purple" type="submit" style="padding:12px 22px;">Bắt đầu kiểm chứng miễn phí →</button>
+          <button class="rf-btn-purple" type="submit">Bắt đầu kiểm chứng miễn phí →</button>
         </form>
       </div>
     </div>
